@@ -1,6 +1,6 @@
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	plugins: [
@@ -14,6 +14,7 @@ export default defineConfig({
 		})
 	],
 	test: {
+		alias: { 'cloudflare:workers': new URL('./tests/server/cloudflare-workers-stub.ts', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1') },
 		projects: [
 			{
 				extends: true,

@@ -6,7 +6,7 @@ import { disposeTestEnv, getTestEnv } from './setup';
 
 afterAll(disposeTestEnv);
 
-let env: App.Platform['env'];
+let env: import('../../src/lib/server/env').AppEnv;
 let db: ReturnType<typeof getDb>;
 
 beforeEach(async () => {
