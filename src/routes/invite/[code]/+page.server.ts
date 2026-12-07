@@ -1,8 +1,9 @@
-import { error, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { getEnv } from '#lib/server/env';
 import { getDb } from '#lib/server/db/client';
 import { invites, users } from '#lib/server/db/schema';
+import { acceptInvite } from '#lib/server/friends';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {
@@ -29,6 +30,14 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
 };
 
 export const actions: Actions = {
-	// Filled in by the friends task: accepting an invite as an existing user.
-	accept: async () => error(404, 'Not found')
+	accept: async ({ params, locals }) => {
+		if (!locals.user) redirect(302, '/login');
+		const result = await acceptInvite(getDb(getEnv()), locals.user.id, params.code);
+		if (!result.ok) {
+			return fail(400, {
+				message: result.reason === 'self' ? "That's your own invite link." : 'That invite link has expired or was already used.'
+			});
+		}
+		redirect(303, '/friends');
+	}
 };

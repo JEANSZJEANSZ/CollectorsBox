@@ -4,6 +4,7 @@ import { cardDims } from '#lib/shared/sizes';
 import { computeStreak } from '#lib/shared/streak';
 import type { ItemDTO, NewItemMeta, Quat, Tag, Vec3 } from '#lib/shared/types';
 import { TAGS } from '#lib/shared/types';
+import { areFriends } from './access';
 import { getDb } from './db/client';
 import { items, users } from './db/schema';
 import type { AppEnv } from './env';
@@ -191,4 +192,16 @@ export async function getStreak(
 		await db.update(users).set({ longestStreak: best }).where(eq(users.id, userId));
 	}
 	return { current, longest: best };
+}
+
+/** A friend's desk as they left it. Null when not friends; private and trashed items never appear. */
+export async function listFriendItems(env: AppEnv, viewerId: string, ownerId: string): Promise<ItemDTO[] | null> {
+	const db = getDb(env);
+	if (!(await areFriends(db, viewerId, ownerId))) return null;
+	const rows = await db
+		.select()
+		.from(items)
+		.where(and(eq(items.userId, ownerId), eq(items.isPrivate, false), isNull(items.deletedAt)))
+		.orderBy(desc(items.capturedAt));
+	return rows.map(rowToDTO);
 }
