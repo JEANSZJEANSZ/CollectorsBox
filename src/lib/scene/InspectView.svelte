@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/ui/Icon.svelte';
 	import { Canvas } from '@threlte/core';
 	import type { ItemDTO, Tag } from '#lib/shared/types';
 	import { TAGS } from '#lib/shared/types';
@@ -69,7 +70,7 @@
 </script>
 
 <div class="overlay" role="dialog" aria-label="Item details">
-	<button class="close" onclick={onclose} aria-label="Close">✕</button>
+	<button class="close" onclick={onclose} aria-label="Close"><Icon name="close" size={24} /></button>
 	<div class="view" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
 		<Canvas dpr={[1, 2]}>
 			<InspectScene {item} {yaw} {pitch} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import type { ItemDTO } from '#lib/shared/types';
 
@@ -27,7 +28,7 @@
 
 <div class="overlay" role="dialog" aria-label="Trash">
 	<div class="sheet">
-		<header><h2>Trash</h2><button class="x" onclick={onclose} aria-label="Close">✕</button></header>
+		<header><h2>Trash</h2><button class="x" onclick={onclose} aria-label="Close"><Icon name="close" /></button></header>
 		{#if failed}
 			<p>Couldn't open the trash. Try again in a moment.</p>
 		{:else if items === null}

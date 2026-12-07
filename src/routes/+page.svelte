@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/ui/Icon.svelte';
 	import { dev } from '$app/env';
 	import { onMount, untrack } from 'svelte';
 	import CaptureFlow from '#lib/capture/ui/CaptureFlow.svelte';
@@ -128,12 +129,12 @@
 
 <header class="top">
 	{#if !store.readOnly}
-		<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash">🗑️</button>
+		<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash"><Icon name="trash" /></button>
 	{:else}
 		<span class="spacer"></span>
 	{/if}
 	<YearSwitcher {store} />
-	<a class="round" href="/friends" aria-label="Friends">👥</a>
+	<a class="round" href="/friends" aria-label="Friends"><Icon name="users" /></a>
 </header>
 
 <div class="bottom">
@@ -146,7 +147,7 @@
 			}}>Put back</button
 		>
 	{/if}
-	<button class="snap" onclick={() => (capturing = true)}>📷 Snap something</button>
+	<button class="snap" onclick={() => (capturing = true)}><Icon name="camera" size={22} /> Snap something</button>
 	{#if store.deskCount > 0}
 		<button
 			class="pill"
@@ -177,10 +178,10 @@
 	.top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0; z-index: 10; pointer-events: none; }
 	.top > * { pointer-events: auto; }
 	.spacer { width: 2.5rem; }
-	.round { border: 0; font: inherit; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); text-decoration: none; }
+	.round { border: 0; color: #3a2a20; font: inherit; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); text-decoration: none; }
 	.bottom { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 0.5rem; z-index: 10; pointer-events: none; }
 	.bottom > * { pointer-events: auto; }
-	.snap { font: inherit; font-weight: 700; padding: 0.85rem 1.5rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; box-shadow: 0 6px 18px rgba(80, 40, 20, 0.35); }
+	.snap { display: inline-flex; align-items: center; gap: 0.5rem; font: inherit; font-weight: 700; padding: 0.85rem 1.5rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; box-shadow: 0 6px 18px rgba(80, 40, 20, 0.35); }
 	.pill { font: inherit; padding: 0.6rem 1rem; border-radius: 999px; border: 0; background: rgba(251, 244, 228, 0.95); color: #3a2a20; }
 	.toast { position: fixed; left: 1rem; right: 1rem; bottom: 5.5rem; margin: 0 auto; max-width: 26rem; background: #2c211a; color: #f3ead8; padding: 0.7rem 1rem; border-radius: 0.75rem; text-align: center; z-index: 70; display: flex; gap: 0.75rem; justify-content: center; align-items: center; }
 	.toast button { font: inherit; background: none; border: 1px solid #f3ead8; color: inherit; border-radius: 999px; padding: 0.2rem 0.7rem; }

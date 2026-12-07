@@ -1,0 +1,39 @@
+<script lang="ts" module>
+	export type IconName = 'close' | 'chevron-left' | 'chevron-right' | 'trash' | 'users' | 'camera';
+</script>
+
+<script lang="ts">
+	let { name, size = 20 }: { name: IconName; size?: number } = $props();
+</script>
+
+<!-- Hand-drawn 24px stroke icons; colour follows the surrounding text (currentColor). -->
+<svg
+	width={size}
+	height={size}
+	viewBox="0 0 24 24"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="2"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+	focusable="false"
+>
+	{#if name === 'close'}
+		<path d="M6 6l12 12M18 6L6 18" />
+	{:else if name === 'chevron-left'}
+		<path d="M15 5l-7 7 7 7" />
+	{:else if name === 'chevron-right'}
+		<path d="M9 5l7 7-7 7" />
+	{:else if name === 'trash'}
+		<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+	{:else if name === 'users'}
+		<circle cx="9" cy="8" r="3.5" />
+		<path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6" />
+		<circle cx="17" cy="9" r="2.6" />
+		<path d="M17 14c2.8 0 4.5 2 4.5 5" />
+	{:else if name === 'camera'}
+		<path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+		<circle cx="12" cy="13" r="3.5" />
+	{/if}
+</svg>
