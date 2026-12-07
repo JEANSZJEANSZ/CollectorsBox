@@ -33,6 +33,7 @@ export async function seedItem(
 		hasBack: false
 	};
 	const res = await page.request.post('/api/items', {
+		headers: { origin: new URL(page.url()).origin }, // production Kit rejects form posts without one
 		multipart: {
 			meta: JSON.stringify(meta),
 			front: { name: 'front.webp', mimeType: 'image/webp', buffer: TINY_WEBP },

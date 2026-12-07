@@ -17,7 +17,10 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"postinstall": "node scripts/copy-ort.mjs"
+		"postinstall": "node scripts/copy-ort.mjs",
+		"test": "vitest run",
+		"test:e2e": "playwright test",
+		"test:pwa": "playwright test -c playwright.pwa.config.ts"
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20261203.1",
@@ -30,6 +33,7 @@
 		"drizzle-kit": "^0.31.11",
 		"fake-indexeddb": "^6.2.9",
 		"jsdom": "^29.1.1",
+		"magicast": "^0.5.5",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",

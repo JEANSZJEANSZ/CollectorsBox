@@ -28,6 +28,15 @@
 	function share() {
 		if (invite) void navigator.share({ title: "Collector's Box", text: 'Come see my desk', url: invite.url }).catch(() => {});
 	}
+	// Signing out also forgets the cached desk, so the next person on this device never sees it offline.
+	async function logout(e: SubmitEvent) {
+		e.preventDefault();
+		const form = e.currentTarget as HTMLFormElement;
+		if ('caches' in window) {
+			for (const name of ['cb-pages', 'cb-api', 'cb-own-images']) await caches.delete(name);
+		}
+		form.submit();
+	}
 	async function remove() {
 		if (!removing) return;
 		await fetch(`/api/friends/${removing.id}`, { method: 'DELETE' });
@@ -76,6 +85,7 @@
 			<small>{copied ? 'Link copied.' : 'The link works once and lasts 7 days.'}</small>
 		{/if}
 	</section>
+	<form method="POST" action="/logout" onsubmit={logout}><button class="ghost">Log out</button></form>
 </main>
 
 {#if removing}

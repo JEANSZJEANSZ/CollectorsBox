@@ -4,6 +4,7 @@ const PORT = 5199;
 
 export default defineConfig({
 	testDir: 'e2e',
+	testIgnore: 'pwa.spec.ts',
 	timeout: 60_000,
 	expect: { timeout: 20_000 },
 	fullyParallel: false,

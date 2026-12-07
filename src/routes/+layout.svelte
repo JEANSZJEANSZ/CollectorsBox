@@ -1,12 +1,19 @@
 <script lang="ts">
-	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
+	import { onMount } from 'svelte';
+
 	let { children }: LayoutProps = $props();
+
+	onMount(async () => {
+		// Only exists in a production build; in dev the import resolves to a no-op.
+		const { registerSW } = await import('virtual:pwa-register');
+		registerSW({ immediate: true });
+	});
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href="/icons/icon-192.png" />
 </svelte:head>
 
 {@render children()}
