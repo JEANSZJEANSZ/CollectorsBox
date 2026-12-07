@@ -99,6 +99,8 @@ export function parseLayoutUpdates(raw: unknown): LayoutUpdate[] {
 		if (typeof r.id !== 'string' || r.id === '') fail('bad id');
 		if (r.location !== 'desk' && r.location !== 'box') fail('bad location');
 		if (typeof r.layoutUpdatedAt !== 'number' || !Number.isFinite(r.layoutUpdatedAt)) fail('bad layoutUpdatedAt');
+		// A clock set far ahead would freeze this item's layout on every other device.
+		if (r.layoutUpdatedAt > Date.now() + 5 * 60_000) fail('layoutUpdatedAt is in the future');
 		if (r.location === 'box') {
 			return { id: r.id, location: 'box', pos: null, rot: null, layoutUpdatedAt: r.layoutUpdatedAt };
 		}

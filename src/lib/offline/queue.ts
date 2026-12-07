@@ -1,4 +1,4 @@
-import { createStore, del, set, values } from 'idb-keyval';
+import { clear, createStore, del, set, values } from 'idb-keyval';
 import { buildItemUpload } from '#lib/capture/submit';
 import type { ItemDTO, NewItemMeta } from '#lib/shared/types';
 
@@ -57,12 +57,21 @@ async function run(fetchFn: typeof fetch) {
 	return { uploaded, remaining: (await pendingItems()).length };
 }
 
-/** Uploads queued items oldest first. Concurrent calls share one run. */
-export function flushQueue(fetchFn: typeof fetch = fetch) {
-	inflight ??= run(fetchFn).finally(() => {
+/** Uploads queued items oldest first. A call made during a run waits for it, then runs again to pick up newer entries. */
+export function flushQueue(fetchFn: typeof fetch = fetch): Promise<{ uploaded: ItemDTO[]; remaining: number }> {
+	if (inflight) {
+		// Entries queued after the running pass read its list need another pass.
+		return inflight.then(() => flushQueue(fetchFn));
+	}
+	inflight = run(fetchFn).finally(() => {
 		inflight = null;
 	});
 	return inflight;
+}
+
+/** Forgets everything waiting to upload (used on logout so it never lands in the next account). */
+export async function clearQueue(): Promise<void> {
+	await clear(queueStore);
 }
 
 /** Flushes now, when the browser comes back online, and when the tab becomes visible. */

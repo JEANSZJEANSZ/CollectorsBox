@@ -42,13 +42,15 @@ export function createLayoutSaver(opts: {
 		carry = new Map();
 		for (let i = 0; i < all.length; i += BATCH) {
 			const chunk = all.slice(i, i + BATCH);
-			let good = false;
+			let keep = true;
 			try {
-				good = (await post(chunk)).ok;
+				const res = await post(chunk);
+				// A batch the server rejected outright (not a sign-in or server problem) would be rejected forever.
+				keep = !res.ok && !(res.status >= 400 && res.status < 500 && res.status !== 401);
 			} catch {
-				good = false;
+				keep = true;
 			}
-			if (!good) merge(chunk);
+			if (keep) merge(chunk);
 		}
 	}
 

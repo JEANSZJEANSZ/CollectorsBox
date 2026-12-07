@@ -90,6 +90,9 @@ export async function createItem(
 	try {
 		await db.insert(items).values(row);
 	} catch (e) {
+		// A concurrent retry of the same upload may have won the insert; its images share these keys.
+		const winner = (await db.select().from(items).where(eq(items.id, meta.id)))[0];
+		if (winner && winner.userId === userId) return { item: rowToDTO(winner), created: false };
 		await deleteImages(env.BUCKET, keys);
 		throw e;
 	}
@@ -159,7 +162,10 @@ export async function trashItem(env: AppEnv, userId: string, id: string): Promis
 }
 
 export async function restoreItem(env: AppEnv, userId: string, id: string): Promise<ItemDTO> {
-	await ownRow(env, userId, id);
+	const row = await ownRow(env, userId, id);
+	if (row.deletedAt !== null && row.deletedAt < Date.now() - TRASH_DAYS * DAY) {
+		throw new NotFoundError('Item not found'); // past the 30 days, waiting to be purged
+	}
 	await getDb(env).update(items).set({ deletedAt: null }).where(eq(items.id, id));
 	return rowToDTO(await ownRow(env, userId, id));
 }

@@ -47,7 +47,9 @@ export default defineConfig({
 							options: {
 								cacheName: 'cb-pages',
 								networkTimeoutSeconds: 3,
-								cacheableResponse: { statuses: [200] }
+								cacheableResponse: { statuses: [200] },
+								// An expired session redirects to /login; never keep that as the offline desk.
+								plugins: [{ cacheWillUpdate: async ({ response }: { response: Response }) => (response.redirected ? null : response) }]
 							}
 						},
 						{

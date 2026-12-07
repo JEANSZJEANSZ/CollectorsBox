@@ -12,5 +12,5 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const items = await listFriendItems(env, viewer.id, params.userId);
 	const profile = items ? await friendProfile(getDb(env), viewer.id, params.userId) : null;
 	if (!items || !profile) error(404, 'Not found');
-	return json({ user: profile, items });
+	return json({ user: profile, items }, { headers: { 'cache-control': 'private, no-store' } });
 };

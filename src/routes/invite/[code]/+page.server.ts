@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { dev } from '$app/env';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { getEnv } from '#lib/server/env';
 import { getDb } from '#lib/server/db/client';
@@ -11,6 +12,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
 		cookies.set('cb_invite', params.code, {
 			path: '/',
 			httpOnly: true,
+			secure: !dev,
 			sameSite: 'lax',
 			maxAge: 7 * 86400
 		});

@@ -58,6 +58,7 @@
 		}
 		return () => {
 			stop?.();
+			void saver.flushNow(); // in-app navigation fires no pagehide
 			saver.dispose();
 		};
 	});

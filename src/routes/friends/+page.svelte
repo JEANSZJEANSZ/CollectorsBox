@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { clearQueue } from '#lib/offline/queue';
 	import Icon from '#lib/ui/Icon.svelte';
 
 	let { data } = $props();
@@ -35,6 +36,7 @@
 		if ('caches' in window) {
 			for (const name of ['cb-pages', 'cb-api', 'cb-own-images']) await caches.delete(name);
 		}
+		await clearQueue();
 		form.submit();
 	}
 	async function remove() {

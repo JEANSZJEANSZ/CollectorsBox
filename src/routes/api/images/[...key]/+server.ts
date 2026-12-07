@@ -26,7 +26,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const object = await env.BUCKET.get(params.key);
 	if (!object) error(404, 'Not found');
 
-	const headers = new Headers({ 'content-type': 'image/webp' });
+	const headers = new Headers({ 'content-type': 'image/webp', 'x-content-type-options': 'nosniff' });
 	if (access === 'owner') {
 		headers.set('cache-control', 'private, max-age=31536000, immutable');
 		headers.set('x-cb-cacheable', '1');

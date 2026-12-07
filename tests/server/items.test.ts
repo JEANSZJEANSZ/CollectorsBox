@@ -24,7 +24,13 @@ beforeEach(async () => {
 	user = await makeUser(env, 'alex');
 });
 
-const webp = (n = 8, type = 'image/webp') => new File([new Uint8Array(n).fill(7)], 'x.webp', { type });
+// Starts with a real RIFF....WEBP header, because the server checks the magic bytes.
+const webp = (n = 16, type = 'image/webp') => {
+	const bytes = new Uint8Array(Math.max(n, 12)).fill(7);
+	bytes.set([...'RIFF'].map((c) => c.charCodeAt(0)), 0);
+	bytes.set([...'WEBP'].map((c) => c.charCodeAt(0)), 8);
+	return new File([bytes], 'x.webp', { type });
+};
 
 function meta(over: Record<string, unknown> = {}) {
 	return {
@@ -58,6 +64,11 @@ const post = (u: App.SessionUser | null, body: FormData) =>
 	callRoute(createItemRoute as never, { env, user: u, method: 'POST', body });
 const json = async (r: Response) => r.json() as Promise<any>;
 
+test('POST rejects bytes that are not a WebP even when labelled image/webp', async () => {
+	const notWebp = new File([new Uint8Array(32).fill(1)], 'x.webp', { type: 'image/webp' });
+	expect((await post(user, form(meta(), { front: notWebp }))).status).toBe(400);
+});
+
 test('POST creates the item, stores three R2 objects and sizes the card', async () => {
 	const m = meta({ hasBack: true });
 	const res = await post(user, form(m, { back: webp() }));
@@ -88,7 +99,7 @@ test('POST with an id owned by another user is rejected', async () => {
 });
 
 test('POST rejects non-WebP parts, oversize parts and a missing back', async () => {
-	expect((await post(user, form(meta(), { front: webp(8, 'image/png') }))).status).toBe(400);
+	expect((await post(user, form(meta(), { front: webp(16, 'image/png') }))).status).toBe(400);
 	expect((await post(user, form(meta(), { thumb: webp(2 * 1024 * 1024 + 1) }))).status).toBe(400);
 	expect((await post(user, form(meta({ hasBack: true })))).status).toBe(400);
 });

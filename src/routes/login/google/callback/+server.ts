@@ -44,9 +44,11 @@ export const GET: RequestHandler = async ({ cookies, url }) => {
 	);
 	if (!result.ok) redirect(302, `/login?error=${result.reason}`);
 
+	const pendingInvite = result.created ? null : cookies.get('cb_invite');
 	cookies.delete('cb_invite', { path: '/' });
 	const token = generateSessionToken();
 	const session = await createSession(db, token, result.userId);
 	setSessionCookie(cookies, token, session.expiresAt);
-	redirect(302, '/');
+	// An existing user who followed an invite link gets the invite offered, not silently dropped.
+	redirect(302, pendingInvite ? `/invite/${encodeURIComponent(pendingInvite)}` : '/');
 };
