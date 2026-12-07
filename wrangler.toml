@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "collectors-box"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "0fbc9be0-991e-4a83-b86f-fdf410b41afa"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
