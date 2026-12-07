@@ -49,12 +49,12 @@ test('moving an item to the desk stores pos and rot', async () => {
 test('an older write never overwrites a newer one; equal is skipped; newer applies', async () => {
 	const it = await makeItem(env, user.id);
 	await send(user, [desk(it.id, 2000, [1, 1, 1])]);
-	let res = await (await send(user, [desk(it.id, 1000, [9, 9, 9])])).json();
+	let res = (await (await send(user, [desk(it.id, 1000, [9, 9, 9])])).json()) as { applied: string[]; skipped: string[] };
 	expect(res).toEqual({ applied: [], skipped: [it.id] });
 	expect((await row(it.id)).posX).toBe(1);
-	res = await (await send(user, [desk(it.id, 2000, [9, 9, 9])])).json();
+	res = (await (await send(user, [desk(it.id, 2000, [9, 9, 9])])).json()) as { applied: string[]; skipped: string[] };
 	expect(res.skipped).toEqual([it.id]);
-	res = await (await send(user, [desk(it.id, 3000, [9, 9, 9])])).json();
+	res = (await (await send(user, [desk(it.id, 3000, [9, 9, 9])])).json()) as { applied: string[]; skipped: string[] };
 	expect(res.applied).toEqual([it.id]);
 	expect((await row(it.id)).posX).toBe(9);
 });
@@ -63,7 +63,7 @@ test("another user's item and a trashed item are skipped", async () => {
 	const other = await makeUser(env, 'other');
 	const theirs = await makeItem(env, other.id);
 	const trashed = await makeItem(env, user.id, { deletedAt: Date.now() });
-	const res = await (await send(user, [desk(theirs.id, 1), desk(trashed.id, 1)])).json();
+	const res = (await (await send(user, [desk(theirs.id, 1), desk(trashed.id, 1)])).json()) as { applied: string[]; skipped: string[] };
 	expect(res.applied).toEqual([]);
 	expect(res.skipped.sort()).toEqual([theirs.id, trashed.id].sort());
 });
