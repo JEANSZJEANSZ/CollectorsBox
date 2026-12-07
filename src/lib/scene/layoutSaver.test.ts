@@ -9,7 +9,7 @@ const u = (id: string, t: number): LayoutUpdate => ({
 	rot: [0, 0, 0, 1],
 	layoutUpdatedAt: t
 });
-const ok = () => Promise.resolve(new Response('{}', { status: 200 }));
+const ok = (_u?: LayoutUpdate[]) => Promise.resolve(new Response('{}', { status: 200 }));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -46,7 +46,7 @@ test('150 updates are sent as 100 + 50', async () => {
 		post
 	});
 	await s.flushNow();
-	expect(post.mock.calls.map((c) => c[0].length)).toEqual([100, 50]);
+	expect(post.mock.calls.map((c) => c[0]?.length)).toEqual([100, 50]);
 });
 
 test('failed post keeps updates; newer update for the same id wins', async () => {

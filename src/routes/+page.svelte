@@ -1,47 +1,187 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { dev } from '$app/env';
+	import { onMount, untrack } from 'svelte';
 	import CaptureFlow from '#lib/capture/ui/CaptureFlow.svelte';
 	import { startQueueSync } from '#lib/offline/queue';
+	import { DeskStore } from '#lib/scene/desk.svelte.ts';
+	import InspectView from '#lib/scene/InspectView.svelte';
+	import { createLayoutSaver } from '#lib/scene/layoutSaver';
+	import TrashPanel from '#lib/scene/TrashPanel.svelte';
+	import YearSwitcher from '#lib/scene/YearSwitcher.svelte';
+	import type { ItemDTO } from '#lib/shared/types';
 
 	let { data } = $props();
+
+	const store = new DeskStore(untrack(() => data.items), { readOnly: false });
+	const saver = createLayoutSaver({ drain: () => store.pendingUpdates() });
+	let streak = $state(untrack(() => data.streak));
+
 	let capturing = $state(false);
-	let toast = $state<string | null>(null);
+	let inspecting = $state<ItemDTO | null>(null);
+	let trashOpen = $state(false);
+	let toast = $state<{ message: string; undo?: () => void } | null>(null);
+	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-	onMount(() => startQueueSync(() => void invalidateAll()));
+	function say(message: string, undo?: () => void, ms = 4000) {
+		clearTimeout(toastTimer);
+		toast = { message, undo };
+		toastTimer = setTimeout(() => (toast = null), ms);
+	}
 
-	function saved(r: { id: string; monthKey: string } | { queued: true }) {
+	async function refreshItems() {
+		const res = await fetch('/api/items');
+		if (!res.ok) return;
+		const { items } = (await res.json()) as { items: ItemDTO[] };
+		const known = new Set(store.items.map((i) => i.id));
+		const fresh = items.filter((i) => !known.has(i.id));
+		if (fresh.length) store.items = [...store.items, ...fresh];
+	}
+	async function refreshStreak() {
+		const res = await fetch('/api/me');
+		if (res.ok) streak = ((await res.json()) as { streak: { current: number; longest: number } }).streak;
+	}
+
+	onMount(() => {
+		const stop = startQueueSync(() => {
+			void refreshItems();
+			void refreshStreak();
+		});
+		if (dev) {
+			// Test hook: runs the same code path as dropping an item into the trash can.
+			(window as unknown as { __cb: unknown }).__cb = {
+				trash: (id: string) => {
+					const item = store.items.find((x) => x.id === id);
+					return item ? trash(item) : undefined;
+				}
+			};
+		}
+		return () => {
+			stop?.();
+			saver.dispose();
+		};
+	});
+
+	function saved(r: ItemDTO | { queued: true }) {
 		capturing = false;
 		if ('queued' in r) {
-			toast = "Saved on your phone. It'll upload when you're back online.";
-		} else {
-			const month = new Date(`${r.monthKey}-01T00:00:00`).toLocaleString('en', { month: 'long' });
-			toast = `Saved to ${month} box ✨`;
-			void invalidateAll();
+			say("Saved on your phone. It'll upload when you're back online.", undefined, 5000);
+			return;
 		}
-		setTimeout(() => (toast = null), 4000);
+		store.addItem(r);
+		const month = new Date(`${r.monthKey}-01T00:00:00`).toLocaleString('en', { month: 'long' });
+		say(`Saved to ${month} box ✨`);
+		void refreshStreak();
 	}
+
+	async function trash(item: ItemDTO) {
+		store.removeItem(item.id);
+		const res = await fetch(`/api/items/${item.id}`, { method: 'DELETE' });
+		if (!res.ok && res.status !== 204) {
+			store.addItem(item);
+			say("Couldn't move that to the trash. Try again.");
+			return;
+		}
+		void refreshStreak();
+		say(
+			'Moved to trash',
+			async () => {
+				const back = await fetch(`/api/items/${item.id}/restore`, { method: 'POST' });
+				if (back.ok) {
+					store.addItem(((await back.json()) as { item: ItemDTO }).item);
+					toast = null;
+				}
+			},
+			6000
+		);
+	}
+
+	function edited(patch: Partial<ItemDTO>) {
+		if (!inspecting) return;
+		const current = store.items.find((i) => i.id === inspecting!.id);
+		if (!current) return;
+		const next = { ...current, ...patch };
+		store.replaceItem(next);
+		inspecting = next;
+	}
+
+	const scenePromise = import('#lib/scene/Scene.svelte');
 </script>
 
-<!-- Temporary home: the cozy desk scene replaces this in the scene milestone. -->
-<main>
-	<h1>Collector's Box</h1>
-	<p>Hi {data.user?.displayName}.</p>
-	<button onclick={() => (capturing = true)}>📷 Snap something</button>
-	<ul class="grid">
-		{#each data.items as item (item.id)}
-			<li><img src={item.thumbUrl} alt={item.title ?? item.tag} /><small>{item.itemDate}</small></li>
-		{/each}
-	</ul>
-	<form method="POST" action="/logout"><button>Log out</button></form>
-</main>
+<svelte:head><title>Collector's Box</title></svelte:head>
 
+{#await scenePromise}
+	<div class="loading"><p>Setting up your desk…</p></div>
+{:then { default: Scene }}
+	<Scene
+		{store}
+		{saver}
+		streak={streak.current}
+		onInspect={(i: ItemDTO) => (inspecting = i)}
+		ontrash={trash}
+		ontrashopen={() => (trashOpen = true)}
+		oncalendar={() => say(`Longest: ${streak.longest} days`)}
+		ontoast={(m: string) => say(m)}
+	/>
+{:catch}
+	<div class="loading"><p>The desk couldn't load. Refresh to try again.</p></div>
+{/await}
+
+<header class="top">
+	{#if !store.readOnly}
+		<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash">🗑️</button>
+	{:else}
+		<span class="spacer"></span>
+	{/if}
+	<YearSwitcher {store} />
+	<a class="round" href="/friends" aria-label="Friends">👥</a>
+</header>
+
+<div class="bottom">
+	{#if store.openMonth}
+		<button
+			class="pill"
+			onclick={() => {
+				store.putBack(store.openMonth!);
+				saver.schedule();
+			}}>Put back</button
+		>
+	{/if}
+	<button class="snap" onclick={() => (capturing = true)}>📷 Snap something</button>
+	{#if store.deskCount > 0}
+		<button
+			class="pill"
+			onclick={() => {
+				store.tidyUp();
+				saver.schedule();
+			}}>Tidy up</button
+		>
+	{/if}
+</div>
+
+{#if inspecting}
+	<InspectView item={inspecting} owner={!store.readOnly} onclose={() => (inspecting = null)} onedited={edited} />
+{/if}
+{#if trashOpen}
+	<TrashPanel onclose={() => (trashOpen = false)} onrestore={(i) => store.addItem(i)} />
+{/if}
 {#if capturing}<CaptureFlow onsaved={saved} onclose={() => (capturing = false)} />{/if}
-{#if toast}<p class="toast" role="status">{toast}</p>{/if}
+{#if toast}
+	<p class="toast" role="status">
+		{toast.message}
+		{#if toast.undo}<button onclick={toast.undo}>Undo</button>{/if}
+	</p>
+{/if}
 
 <style>
-	.grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0.75rem; }
-	.grid li { display: grid; gap: 0.25rem; }
-	img { width: 100%; border-radius: 6px; background: #eee; }
-	.toast { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; background: #2c211a; color: #f3ead8; padding: 0.75rem 1rem; border-radius: 0.75rem; text-align: center; z-index: 70; }
+	.loading { position: fixed; inset: 0; display: grid; place-items: center; background: #efe0c8; color: #3a2a20; }
+	.top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0; z-index: 10; pointer-events: none; }
+	.top > * { pointer-events: auto; }
+	.spacer { width: 2.5rem; }
+	.round { border: 0; font: inherit; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); text-decoration: none; }
+	.bottom { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 0.5rem; z-index: 10; pointer-events: none; }
+	.bottom > * { pointer-events: auto; }
+	.snap { font: inherit; font-weight: 700; padding: 0.85rem 1.5rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; box-shadow: 0 6px 18px rgba(80, 40, 20, 0.35); }
+	.pill { font: inherit; padding: 0.6rem 1rem; border-radius: 999px; border: 0; background: rgba(251, 244, 228, 0.95); color: #3a2a20; }
+	.toast { position: fixed; left: 1rem; right: 1rem; bottom: 5.5rem; margin: 0 auto; max-width: 26rem; background: #2c211a; color: #f3ead8; padding: 0.7rem 1rem; border-radius: 0.75rem; text-align: center; z-index: 70; display: flex; gap: 0.75rem; justify-content: center; align-items: center; }
+	.toast button { font: inherit; background: none; border: 1px solid #f3ead8; color: inherit; border-radius: 999px; padding: 0.2rem 0.7rem; }
 </style>
