@@ -1,4 +1,6 @@
 <script lang="ts">
+	import './capture.css';
+	import { onDestroy } from 'svelte';
 	import { encodeSet } from '../encode';
 	import { CaptureError, decodeImage, MESSAGES } from '../decode';
 	import type { Pt } from '../homography';
@@ -28,10 +30,17 @@
 	let error = $state<string | null>(null);
 	let saving = $state(false);
 
+	/** Swap in a new bitmap and release the previous one's pixels. */
+	function setBitmap(next: ImageBitmap | null) {
+		bitmap?.close();
+		bitmap = next;
+	}
+	onDestroy(() => setBitmap(null));
+
 	async function photo(file: Blob) {
 		error = null;
 		try {
-			bitmap = await decodeImage(file);
+			setBitmap(await decodeImage(file));
 			step = 'crop';
 		} catch (e) {
 			error = e instanceof CaptureError ? e.message : MESSAGES.unsupported_format;
@@ -111,5 +120,5 @@
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 
 <style>
-	.err { position: fixed; left: 1rem; right: 1rem; bottom: 5rem; z-index: 60; background: #5a2a22; color: #f3ead8; padding: 0.75rem 1rem; border-radius: 0.75rem; text-align: center; }
+	.err { position: fixed; left: 1rem; right: 1rem; bottom: 6rem; z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 1rem; border-radius: 0.8rem; text-align: center; font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
 </style>

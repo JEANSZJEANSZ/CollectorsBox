@@ -5,6 +5,7 @@
 	import { applyMaskAndCrop, outlineFromMask } from '../cutout/contour';
 	import { cutoutMask, loadCutoutModel } from '../cutout/model';
 	import type { Pixels } from '../warp';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let {
 		bitmap,
@@ -46,28 +47,32 @@
 	});
 </script>
 
-<div class="cut">
+<div class="cap cut">
 	{#if status === 'loading'}
-		<p>Loading the cut-out tool the first time…</p>
-		<progress value={progress} max="1"></progress>
+		<div class="msg">
+			<p>Loading the cut-out tool the first time…</p>
+			<progress value={progress} max="1"></progress>
+		</div>
 	{:else if status === 'running'}
-		<p>Finding the shape…</p>
+		<div class="msg"><p>Finding the shape…</p></div>
 	{:else if status === 'error'}
-		<p role="alert">{message}</p>
-		<button onclick={oncancel}>Back to crop</button>
+		<div class="msg">
+			<p role="alert">{message}</p>
+			<button class="cap-btn" onclick={oncancel}><Icon name="arrow-left" size={18} />Back to crop</button>
+		</div>
 	{:else}
-		<div class="checker"><canvas bind:this={canvas}></canvas></div>
-		<div class="bar">
-			<button class="ghost" onclick={oncancel}>Back to crop</button>
-			<button onclick={() => result && onresult(result)}>Use this</button>
+		<div class="cap-stage"><div class="cap-checker checker"><canvas bind:this={canvas}></canvas></div></div>
+		<div class="cap-bar">
+			<button class="cap-btn quiet" onclick={oncancel}><Icon name="arrow-left" size={18} />Back to crop</button>
+			<button class="cap-btn" onclick={() => result && onresult(result)}>Use this</button>
 		</div>
 	{/if}
 </div>
 
 <style>
-	.cut { position: fixed; inset: 0; background: #1d1612; color: #f3ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; z-index: 50; padding: 1rem; }
-	.checker { flex: 1; min-height: 0; display: grid; place-items: center; width: 100%; background: repeating-conic-gradient(#3a2e26 0% 25%, #2a211b 0% 50%) 0 / 24px 24px; }
-	canvas { max-width: 100%; max-height: 100%; }
-	.bar { display: flex; justify-content: space-between; width: 100%; }
-	.ghost { background: none; border: none; color: inherit; font-size: 1rem; }
+	.msg { flex: 1; display: grid; place-content: center; justify-items: center; gap: 1.1rem; text-align: center; padding: 2rem; }
+	.msg p { margin: 0; max-width: 20rem; line-height: 1.45; color: #eadcc1; }
+	progress { width: 12rem; height: 0.5rem; accent-color: #f0c987; }
+	.checker { display: grid; place-items: center; padding: 0.75rem; max-width: 100%; max-height: 100%; box-sizing: border-box; }
+	canvas { display: block; max-width: 100%; max-height: 64vh; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)); }
 </style>

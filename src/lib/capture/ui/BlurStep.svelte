@@ -2,6 +2,7 @@
 	import { pixelateRects, type Rect } from '../blur';
 	import { drawPixels } from '../pixels';
 	import type { Pixels } from '../warp';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let { pixels, ondone }: { pixels: Pixels; ondone: (p: Pixels) => void } = $props();
 
@@ -41,30 +42,25 @@
 	const pct = (v: number, total: number) => `${(v / total) * 100}%`;
 </script>
 
-<div class="blur">
-	<p>Hide card numbers, names or addresses? Drag over them to blur.</p>
-	<div class="stage">
-		<div class="wrap" onpointerdown={down} onpointermove={move} onpointerup={up} role="presentation">
+<div class="cap blur">
+	<p class="cap-hint">Hide card numbers, names or addresses? Drag over them to blur.</p>
+	<div class="cap-stage stage">
+		<div class="wrap cap-checker" onpointerdown={down} onpointermove={move} onpointerup={up} role="presentation">
 			<canvas bind:this={canvas}></canvas>
 			{#each [...rects, ...(drawing ? [drawing] : [])] as r, i (i)}
 				<div class="rect" style="left:{pct(Math.min(r.x, r.x + r.w), pixels.width)};top:{pct(Math.min(r.y, r.y + r.h), pixels.height)};width:{pct(Math.abs(r.w), pixels.width)};height:{pct(Math.abs(r.h), pixels.height)}"></div>
 			{/each}
 		</div>
 	</div>
-	<div class="bar">
-		<button class="ghost" onclick={() => ondone(pixels)}>Skip</button>
-		<button class="ghost" onclick={() => rects.pop()} disabled={!rects.length}>Undo</button>
-		<button onclick={() => ondone(rects.length ? pixelateRects(pixels, $state.snapshot(rects)) : pixels)}>Next</button>
+	<div class="cap-bar">
+		<button class="cap-btn quiet" onclick={() => ondone(pixels)}>Skip</button>
+		<button class="cap-btn quiet" onclick={() => rects.pop()} disabled={!rects.length}><Icon name="undo" size={18} />Undo</button>
+		<button class="cap-btn" onclick={() => ondone(rects.length ? pixelateRects(pixels, $state.snapshot(rects)) : pixels)}>Next</button>
 	</div>
 </div>
 
 <style>
-	.blur { position: fixed; inset: 0; background: #1d1612; color: #f3ead8; display: flex; flex-direction: column; z-index: 50; }
-	p { text-align: center; margin: 0.75rem; }
-	.stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 1rem; }
-	.wrap { position: relative; max-width: 100%; max-height: 100%; touch-action: none; background: repeating-conic-gradient(#3a2e26 0% 25%, #2a211b 0% 50%) 0 / 24px 24px; }
+	.wrap { position: relative; max-width: 100%; max-height: 100%; touch-action: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); cursor: crosshair; }
 	canvas { display: block; max-width: 100%; max-height: 70vh; }
-	.rect { position: absolute; border: 2px dashed #e8a85a; background: rgba(232, 168, 90, 0.25); pointer-events: none; }
-	.bar { display: flex; justify-content: space-between; align-items: center; padding: 1rem; }
-	.ghost { background: none; border: none; color: inherit; font-size: 1rem; }
+	.rect { position: absolute; border: 2px dashed #f0c987; background: rgba(240, 201, 135, 0.25); pointer-events: none; }
 </style>

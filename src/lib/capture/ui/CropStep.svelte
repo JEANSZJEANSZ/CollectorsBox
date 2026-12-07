@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import type { Pt } from '../homography';
 	import { defaultCorners } from '../warp';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let {
 		bitmap,
@@ -45,9 +46,9 @@
 	}
 </script>
 
-<div class="crop">
-	<p>Drag the corners onto the edges of your keepsake.</p>
-	<div class="stage" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+<div class="cap crop">
+	<p class="cap-hint">Drag the corners onto the edges of your keepsake.</p>
+	<div class="cap-stage stage" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 		<div class="wrap" bind:this={wrap} style="width:{dw}px;height:{dh}px">
 			<canvas bind:this={canvas} style="width:100%;height:100%"></canvas>
 			<svg width={dw} height={dh}>
@@ -59,21 +60,18 @@
 			{/each}
 		</div>
 	</div>
-	<div class="bar">
-		<button class="ghost" onclick={onback}>Retake</button>
-		{#if oncutout}<button class="ghost" onclick={oncutout}>Cut out shape</button>{/if}
-		<button onclick={() => onconfirm($state.snapshot(corners))}>Looks good</button>
+	<div class="cap-bar">
+		<button class="cap-btn quiet" onclick={onback}><Icon name="arrow-left" size={18} />Retake</button>
+		{#if oncutout}<button class="cap-btn quiet" onclick={oncutout}><Icon name="scissors" size={18} />Cut out shape</button>{/if}
+		<button class="cap-btn" onclick={() => onconfirm($state.snapshot(corners))}>Looks good</button>
 	</div>
 </div>
 
 <style>
-	.crop { position: fixed; inset: 0; background: #1d1612; color: #f3ead8; display: flex; flex-direction: column; z-index: 50; }
-	p { text-align: center; margin: 0.75rem; }
-	.stage { flex: 1; min-height: 0; display: grid; place-items: center; }
-	.wrap { position: relative; touch-action: none; }
+	.stage { padding: 0; }
+	.wrap { position: relative; touch-action: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
 	svg { position: absolute; inset: 0; pointer-events: none; }
-	polygon { fill: rgba(232, 168, 90, 0.18); stroke: #e8a85a; stroke-width: 2; }
-	.handle { position: absolute; width: 2.4rem; height: 2.4rem; margin: -1.2rem 0 0 -1.2rem; border-radius: 50%; background: #e8a85a; border: 3px solid #f3ead8; touch-action: none; }
-	.bar { display: flex; justify-content: space-between; align-items: center; padding: 1rem; gap: 0.5rem; }
-	.ghost { background: none; border: none; color: inherit; font-size: 1rem; }
+	polygon { fill: rgba(240, 201, 135, 0.16); stroke: #f0c987; stroke-width: 2; stroke-dasharray: 7 5; }
+	.handle { position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem 0 0 -1.375rem; border-radius: 50%; background: rgba(240, 201, 135, 0.35); border: 3px solid #f0c987; box-sizing: border-box; touch-action: none; }
+	.handle::after { content: ''; position: absolute; inset: 0.7rem; border-radius: 50%; background: #fbf4e4; }
 </style>

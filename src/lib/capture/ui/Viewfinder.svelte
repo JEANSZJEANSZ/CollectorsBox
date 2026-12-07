@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let { title, onphoto, onclose }: { title: string; onphoto: (f: Blob) => void; onclose: () => void } = $props();
 
@@ -37,32 +38,36 @@
 	}
 </script>
 
-<div class="vf">
-	<p class="title">{title}</p>
+<div class="cap vf">
+	<p class="cap-hint title">{title}</p>
 	{#if live}
 		<!-- svelte-ignore a11y_media_has_caption -->
 		<video bind:this={video} playsinline muted></video>
 	{:else}
 		<video bind:this={video} playsinline muted hidden></video>
 		<div class="nocam">
+			<span class="nocam-icon"><Icon name="camera" size={34} /></span>
 			<p>Pick a photo to start.</p>
-			<button onclick={() => fileInput?.click()}>Take or choose a photo</button>
+			<button class="cap-btn" onclick={() => fileInput?.click()}>Take or choose a photo</button>
 		</div>
 	{/if}
 	<div class="bar">
-		<button class="ghost" onclick={onclose}>Cancel</button>
-		{#if live}<button class="shutter" aria-label="Take photo" onclick={shoot}></button>{:else}<span></span>{/if}
-		<button class="ghost" onclick={() => fileInput?.click()}>Gallery</button>
+		<button class="cap-btn quiet" onclick={onclose}><Icon name="close" size={18} />Cancel</button>
+		{#if live}<button class="shutter" aria-label="Take photo" onclick={shoot}><span></span></button>{:else}<span></span>{/if}
+		<button class="cap-btn quiet" onclick={() => fileInput?.click()}><Icon name="image" size={18} />Gallery</button>
 	</div>
 	<input bind:this={fileInput} type="file" accept="image/*" capture="environment" hidden onchange={picked} />
 </div>
 
 <style>
-	.vf { position: fixed; inset: 0; background: #1d1612; color: #f3ead8; display: flex; flex-direction: column; z-index: 50; }
-	.title { text-align: center; margin: 0.75rem; }
-	video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
-	.nocam { flex: 1; display: grid; place-content: center; gap: 0.5rem; text-align: center; }
-	.bar { display: flex; justify-content: space-between; align-items: center; padding: 1rem; }
-	.shutter { width: 4.5rem; height: 4.5rem; border-radius: 50%; border: 4px solid #f3ead8; background: #e8a85a; }
-	.ghost { background: none; border: none; color: inherit; font-size: 1rem; }
+	.vf { background: #2c211a; }
+	.title { padding-bottom: 0.7rem; font-weight: 700; }
+	video { flex: 1; min-height: 0; width: 100%; object-fit: cover; background: #1f1712; }
+	.nocam { flex: 1; display: grid; place-content: center; justify-items: center; gap: 0.9rem; text-align: center; padding: 1.5rem; }
+	.nocam p { margin: 0; color: #eadcc1; }
+	.nocam-icon { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 50%; background: rgba(251, 244, 228, 0.1); color: #f0c987; }
+	.shutter { width: 4.5rem; height: 4.5rem; padding: 0; border-radius: 50%; border: 3px solid var(--dark); background: var(--paper); display: grid; place-items: center; cursor: pointer; }
+	.shutter span { width: 3.3rem; height: 3.3rem; border-radius: 50%; background: var(--accent); transition: transform 120ms ease; }
+	.shutter:active span { transform: scale(0.92); }
+	@media (prefers-reduced-motion: reduce) { .shutter span { transition: none; } }
 </style>
