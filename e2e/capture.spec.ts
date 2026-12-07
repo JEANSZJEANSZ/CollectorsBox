@@ -5,7 +5,7 @@ test('snap a keepsake: crop, skip blur and back, save', async ({ page }) => {
 	await login(page);
 	await expect(page.locator('canvas')).toBeVisible();
 	await page.getByRole('button', { name: /Snap something/ }).click();
-	await page.setInputFiles('input[type=file]', { name: 'ticket.png', mimeType: 'image/png', buffer: makePng() });
+	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'ticket.png', mimeType: 'image/png', buffer: makePng() });
 	await page.getByRole('button', { name: 'Looks good' }).click();
 	await page.getByRole('button', { name: 'Skip' }).click(); // blur
 	await page.getByRole('button', { name: 'Skip' }).click(); // back
@@ -18,4 +18,15 @@ test('snap a keepsake: crop, skip blur and back, save', async ({ page }) => {
 	const items = (await (await page.request.get('/api/items')).json()).items as { kind: string }[];
 	expect(items).toHaveLength(1);
 	expect(items[0].kind).toBe('card');
+});
+
+test('live camera preview shows and the shutter works', async ({ page }) => {
+	await login(page);
+	await expect(page.locator('canvas')).toBeVisible();
+	await page.getByRole('button', { name: /Snap something/ }).click();
+	const video = page.locator('video');
+	await expect(video).toBeVisible();
+	await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+	await page.getByRole('button', { name: 'Take photo' }).click();
+	await expect(page.getByRole('button', { name: 'Looks good' })).toBeVisible();
 });
