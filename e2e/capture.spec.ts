@@ -43,3 +43,38 @@ test('the back photo offers cut out shape too', async ({ page }) => {
 	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'back.png', mimeType: 'image/png', buffer: makePng() });
 	await expect(page.getByRole('button', { name: 'Cut out shape' })).toBeVisible();
 });
+
+test("saves when the browser can't encode WebP (Safari)", async ({ page }) => {
+	// Safari answers a WebP request from a canvas with a PNG.
+	await page.addInitScript(() => {
+		const asPng = (type: string) => (type === 'image/webp' ? 'image/png' : type);
+		const toBlob = HTMLCanvasElement.prototype.toBlob;
+		HTMLCanvasElement.prototype.toBlob = function (cb, type, q) {
+			return toBlob.call(this, cb, asPng(type ?? 'image/png'), q);
+		};
+		if (typeof OffscreenCanvas !== 'undefined') {
+			const convert = OffscreenCanvas.prototype.convertToBlob;
+			OffscreenCanvas.prototype.convertToBlob = function (o) {
+				return convert.call(this, { ...o, type: asPng(o?.type ?? 'image/png') });
+			};
+		}
+	});
+	await login(page);
+	await expect(page.locator('canvas')).toBeVisible();
+	await page.waitForTimeout(1500);
+	await page.getByRole('button', { name: /Snap something/ }).click();
+	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'ticket.png', mimeType: 'image/png', buffer: makePng() });
+	await page.getByRole('button', { name: 'Looks good' }).click();
+	await page.getByRole('button', { name: 'Skip' }).click(); // blur
+	await page.getByRole('button', { name: 'Skip' }).click(); // back
+	await page.getByRole('button', { name: 'Put it in the box' }).click();
+
+	await expect(page.getByText(/Saved to .* box/)).toBeVisible({ timeout: 30_000 });
+	const items = (await (await page.request.get('/api/items')).json()).items as { frontUrl: string }[];
+	expect(items).toHaveLength(1);
+	const res = await page.request.get(items[0].frontUrl);
+	expect(res.status()).toBe(200);
+	const head = (await res.body()).subarray(0, 12).toString('latin1');
+	expect(head.slice(0, 4)).toBe('RIFF');
+	expect(head.slice(8, 12)).toBe('WEBP');
+});

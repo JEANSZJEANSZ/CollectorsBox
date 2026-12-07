@@ -1,6 +1,6 @@
 export class CaptureError extends Error {
 	constructor(
-		public code: 'unsupported_format' | 'model_unavailable' | 'too_small',
+		public code: 'unsupported_format' | 'model_unavailable' | 'too_small' | 'encode_failed',
 		message: string
 	) {
 		super(message);
@@ -9,6 +9,7 @@ export class CaptureError extends Error {
 
 export const MESSAGES = {
 	unsupported_format: "This photo format can't be opened here. Try a screenshot or a JPEG.",
+	encode_failed: "Couldn't prepare the photo on this phone. Please try again, or update your browser.",
 	too_small: 'This photo is too small. Try getting closer.',
 	model_unavailable:
 		"Couldn't load the cut-out tool. Check your connection, or use corner crop instead."

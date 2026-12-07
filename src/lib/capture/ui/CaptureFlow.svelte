@@ -2,6 +2,7 @@
 	import './capture.css';
 	import { onDestroy } from 'svelte';
 	import { encodeSet } from '../encode';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { CaptureError, decodeImage, MESSAGES } from '../decode';
 	import type { Pt } from '../homography';
 	import { newItemMeta } from '../submit';
@@ -123,8 +124,15 @@
 	<DetailsStep {saving} onsave={save} onback={() => (step = 'back')} />
 {/if}
 
-{#if error}<p class="err" role="alert">{error}</p>{/if}
+{#if error}
+	<div class="err" role="alert">
+		<span>{error}</span>
+		<button type="button" class="err-x" aria-label="Dismiss" onclick={() => (error = null)}><Icon name="close" size={18} /></button>
+	</div>
+{/if}
 
 <style>
-	.err { position: fixed; left: 1rem; right: 1rem; bottom: 6rem; z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 1rem; border-radius: 0.8rem; text-align: center; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+	.err { position: fixed; left: 1rem; right: 1rem; bottom: calc(6.5rem + env(safe-area-inset-bottom)); z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 0.5rem 0.75rem 1rem; border-radius: 0.8rem; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+	.err span { flex: 1; text-align: left; }
+	.err-x { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 </style>

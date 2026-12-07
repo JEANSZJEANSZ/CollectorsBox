@@ -35,7 +35,7 @@ export default defineConfig({
 					]
 				},
 				generateSW: {
-					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff2}'],
+					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff2}', 'client/_app/immutable/assets/webp_enc*.wasm'],
 					navigateFallback: null, // pages are server-rendered; there is no static shell to fall back to
 					globStrict: false, // the app has no prerendered pages
 					cleanupOutdatedCaches: true,

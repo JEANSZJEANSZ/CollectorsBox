@@ -29,7 +29,28 @@ async function toBlob(c: OffscreenCanvas | HTMLCanvasElement, quality: number): 
 	);
 }
 
-/** Scales to maxEdge and encodes WebP. Browsers that cannot encode WebP give unsupported_format. */
+type WebpModule = typeof import('@jsquash/webp');
+let wasmEncoder: Promise<WebpModule> | null = null;
+
+/** Loads the WASM encoder once per session; a failed load can be retried. */
+function loadWasmEncoder(): Promise<WebpModule> {
+	wasmEncoder ??= import('@jsquash/webp').catch((e) => {
+		wasmEncoder = null;
+		throw e;
+	});
+	return wasmEncoder;
+}
+
+/** Safari cannot encode WebP from a canvas (it returns a PNG), so encode the pixels in WASM instead. */
+async function wasmWebp(c: OffscreenCanvas | HTMLCanvasElement, quality: number): Promise<Blob> {
+	const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+	const data = ctx.getImageData(0, 0, c.width, c.height);
+	const { encode } = await loadWasmEncoder();
+	const buf = await encode(data, { quality: Math.round(quality * 100) });
+	return new Blob([buf], { type: 'image/webp' });
+}
+
+/** Scales to maxEdge and encodes WebP, natively when the browser can, else in WASM. Failure gives encode_failed. */
 export async function encodeWebp(src: Source, maxEdge: number, quality = 0.85): Promise<Blob> {
 	const { width, height } = fitWithin(src.width, src.height, maxEdge);
 	const full = makeCanvas(src.width, src.height);
@@ -43,11 +64,13 @@ export async function encodeWebp(src: Source, maxEdge: number, quality = 0.85): 
 		tctx.imageSmoothingQuality = 'high';
 		tctx.drawImage(full as CanvasImageSource, 0, 0, width, height);
 	}
-	for (const q of [quality, 0.8]) {
-		const blob = await toBlob(target, q);
+	try {
+		const blob = await toBlob(target, quality);
 		if (blob.type === 'image/webp') return blob;
+		return await wasmWebp(target, quality);
+	} catch {
+		throw new CaptureError('encode_failed', MESSAGES.encode_failed);
 	}
-	throw new CaptureError('unsupported_format', MESSAGES.unsupported_format);
 }
 
 export async function encodeSet(
