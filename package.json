@@ -20,7 +20,10 @@
 		"postinstall": "node scripts/copy-ort.mjs",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"test:pwa": "playwright test -c playwright.pwa.config.ts"
+		"test:pwa": "playwright test -c playwright.pwa.config.ts",
+		"db:migrate:local": "wrangler d1 migrations apply collectors-box --local",
+		"db:migrate:remote": "wrangler d1 migrations apply collectors-box --remote",
+		"deploy": "npm run build && wrangler deploy"
 	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20261203.1",
