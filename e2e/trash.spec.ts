@@ -19,6 +19,7 @@ test('trash, undo, and restore from the trash list', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect.poll(() => ids(page, '/api/items')).toContain(id);
+	await expect(page.getByText('Moved to trash')).toBeHidden(); // client has put it back in the box
 
 	await page.evaluate((i) => (window as unknown as { __cb: { trash: (x: string) => unknown } }).__cb.trash(i), id);
 	await expect.poll(() => ids(page, '/api/trash')).toContain(id);

@@ -28,6 +28,10 @@
 
 	const keys = $derived(monthKeys(store.year));
 	const has = $derived(store.monthsWithItems(store.year));
+	function count(key: string) {
+		const n = store.items.filter((i) => i.monthKey === key).length;
+		return n === 0 ? '' : `, ${n} ${n === 1 ? 'item' : 'items'}`;
+	}
 
 	export function openBox(monthKey: string) {
 		const r = store.openBox(monthKey);
@@ -53,7 +57,7 @@
 		{#each keys as key (key)}
 			<li>
 				<button
-					aria-label="Open {boxLabel(key)} box"
+					aria-label="Open {boxLabel(key)} box{count(key)}"
 					aria-disabled={has.has(key) ? undefined : 'true'}
 					onclick={() => has.has(key) && openBox(key)}>{boxLabel(key)}</button
 				>
