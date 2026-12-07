@@ -1,4 +1,12 @@
-import { KINDS, SIZES, TAGS, type NewItemMeta } from '#lib/shared/types';
+import {
+	KINDS,
+	SIZES,
+	TAGS,
+	type LayoutUpdate,
+	type NewItemMeta,
+	type Quat,
+	type Vec3
+} from '#lib/shared/types';
 
 export class ValidationError extends Error {}
 export class NotFoundError extends Error {}
@@ -75,4 +83,29 @@ export function parseNewItemMeta(raw: unknown, now: number = Date.now()): NewIte
 		timezone: r.timezone,
 		hasBack: r.hasBack
 	};
+}
+
+function finiteTuple(v: unknown, n: number, name: string): number[] {
+	if (!Array.isArray(v) || v.length !== n || !v.every((x) => typeof x === 'number' && Number.isFinite(x)))
+		fail(`bad ${name}`);
+	return v as number[];
+}
+
+export function parseLayoutUpdates(raw: unknown): LayoutUpdate[] {
+	if (!Array.isArray(raw) || raw.length < 1 || raw.length > 100) fail('send 1 to 100 updates');
+	return raw.map((u) => {
+		if (typeof u !== 'object' || u === null) fail('bad update');
+		const r = u as Record<string, unknown>;
+		if (typeof r.id !== 'string' || r.id === '') fail('bad id');
+		if (r.location !== 'desk' && r.location !== 'box') fail('bad location');
+		if (typeof r.layoutUpdatedAt !== 'number' || !Number.isFinite(r.layoutUpdatedAt)) fail('bad layoutUpdatedAt');
+		if (r.location === 'box') {
+			return { id: r.id, location: 'box', pos: null, rot: null, layoutUpdatedAt: r.layoutUpdatedAt };
+		}
+		const pos = finiteTuple(r.pos, 3, 'pos') as Vec3;
+		const rot = finiteTuple(r.rot, 4, 'rot') as Quat;
+		const norm = Math.hypot(...rot);
+		if (Math.abs(norm - 1) > 1e-3) fail('rot must be a unit quaternion');
+		return { id: r.id, location: 'desk', pos, rot, layoutUpdatedAt: r.layoutUpdatedAt };
+	});
 }
