@@ -102,7 +102,7 @@
 <style>
 	.overlay { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: 1fr auto; background: rgba(43, 31, 22, 0.88); color: #f3ead8; }
 	.view { touch-action: none; min-height: 0; }
-	.close { position: absolute; top: 0.75rem; right: 0.75rem; z-index: 2; background: none; border: 0; color: inherit; font-size: 1.4rem; }
+	.close { position: absolute; top: max(0.75rem, env(safe-area-inset-top, 0px)); right: 0.75rem; z-index: 2; background: none; border: 0; color: inherit; font-size: 1.4rem; }
 	.card { padding: 1rem 1.25rem 1.5rem; display: grid; gap: 0.4rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
 	h2 { margin: 0; font-size: 1.25rem; }
 	p { margin: 0; opacity: 0.9; }

@@ -17,3 +17,12 @@
 </svelte:head>
 
 {@render children()}
+
+<style>
+	:global(html) {
+		font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	}
+	:global(button, input, textarea, select) {
+		font: inherit;
+	}
+</style>

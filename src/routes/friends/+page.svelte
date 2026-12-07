@@ -104,7 +104,7 @@
 
 <style>
 	:global(body) { background: #efe0c8; color: #3a2a20; }
-	main { max-width: 32rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; display: grid; gap: 1.25rem; font-family: ui-rounded, 'Segoe UI', system-ui, sans-serif; }
+	main { max-width: 32rem; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top, 0px)) 1.25rem 3rem; display: grid; gap: 1.25rem; }
 	header { display: flex; align-items: center; gap: 0.75rem; }
 	h1 { margin: 0; font-size: 1.4rem; }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }

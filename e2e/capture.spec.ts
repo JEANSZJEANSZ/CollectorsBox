@@ -30,3 +30,16 @@ test('live camera preview shows and the shutter works', async ({ page }) => {
 	await page.getByRole('button', { name: 'Take photo' }).click();
 	await expect(page.getByRole('button', { name: 'Looks good' })).toBeVisible();
 });
+
+test('the back photo offers cut out shape too', async ({ page }) => {
+	await login(page);
+	await expect(page.locator('canvas')).toBeVisible();
+	await page.waitForTimeout(1500);
+	await page.getByRole('button', { name: /Snap something/ }).click();
+	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'front.png', mimeType: 'image/png', buffer: makePng() });
+	await page.getByRole('button', { name: 'Looks good' }).click();
+	await page.getByRole('button', { name: 'Skip' }).click(); // blur
+	await page.getByRole('button', { name: /Snap the back too/ }).click();
+	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'back.png', mimeType: 'image/png', buffer: makePng() });
+	await expect(page.getByRole('button', { name: 'Cut out shape' })).toBeVisible();
+});

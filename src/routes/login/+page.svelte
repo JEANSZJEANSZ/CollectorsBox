@@ -40,9 +40,8 @@
 		box-sizing: border-box;
 		display: grid;
 		place-items: center;
-		padding: 2rem 1.25rem;
+		padding: max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem)) 1.25rem 2rem;
 		color: #3a2a20;
-		font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 		/* faint wood-grain wash so the ticket sits on something */
 		background:
 			radial-gradient(120% 70% at 50% 0%, #f6ead6 0%, transparent 60%),

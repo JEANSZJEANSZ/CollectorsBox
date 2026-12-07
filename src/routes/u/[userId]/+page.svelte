@@ -61,7 +61,7 @@
 {/if}
 
 <style>
-	.gone, .loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; background: #efe0c8; color: #3a2a20; font-family: ui-rounded, 'Segoe UI', system-ui, sans-serif; }
+	.gone, .loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; background: #efe0c8; color: #3a2a20; }
 	.top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0; z-index: 10; pointer-events: none; }
 	.top > * { pointer-events: auto; }
 	h1 { margin: 0; font-size: 1rem; background: rgba(251, 244, 228, 0.92); color: #3a2a20; padding: 0.5rem 1rem; border-radius: 999px; }

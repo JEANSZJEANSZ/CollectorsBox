@@ -13,11 +13,11 @@
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
+	padding-top: env(safe-area-inset-top, 0px);
 	background:
 		radial-gradient(120% 60% at 50% 0%, #3a2c22 0%, transparent 70%),
 		#2c211a;
 	color: #f3e6cf;
-	font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 }
 .cap-hint {
 	margin: 0;
@@ -55,6 +55,7 @@
 	border-radius: 1.25rem 1.25rem 0 0;
 	background: var(--band);
 }
+.cap-bar > * { min-width: 0; }
 .cap-btn {
 	font: inherit;
 	font-weight: 700;
@@ -89,6 +90,11 @@
 .cap-checker {
 	background: repeating-conic-gradient(#43362c 0% 25%, #372b22 0% 50%) 0 / 24px 24px;
 	border-radius: 0.75rem;
+}
+@media (max-width: 360px) {
+	.cap-bar { gap: 0.25rem; padding-left: 0.6rem; padding-right: 0.6rem; }
+	.cap-btn { padding: 0 0.8rem; }
+	.cap-btn.quiet { padding: 0 0.45rem; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.cap-btn { transition: none; }

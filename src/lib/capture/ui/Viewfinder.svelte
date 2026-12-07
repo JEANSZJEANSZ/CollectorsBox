@@ -150,7 +150,7 @@
 </div>
 
 <style>
-	.vf { background: #1f1712; overflow: hidden; }
+	.vf { background: #1f1712; overflow: hidden; padding-top: 0; }
 	video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #1f1712; opacity: 0; }
 	video.on { opacity: 1; }
 	.title {

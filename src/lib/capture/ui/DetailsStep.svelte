@@ -63,12 +63,14 @@
 </form>
 
 <style>
-	.scroll { flex: 1; min-height: 0; overflow: auto; padding: 1.1rem 1rem 1.25rem; display: flex; }
+	.scroll { flex: 1; min-height: 0; overflow: auto; padding: 1.1rem 1rem 2rem; display: flex; }
 	.sheet { margin: auto; width: min(100%, 24rem); box-sizing: border-box; display: grid; gap: 1rem; padding: 1.7rem 1.35rem 1.4rem; border-radius: 0.9rem; background: linear-gradient(var(--band), var(--band)) top / 100% 0.5rem no-repeat, var(--paper); color: var(--ink); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); }
 	h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
 	.field { display: grid; gap: 0.35rem; font-weight: 700; font-size: 0.88rem; color: var(--soft); }
 	input:not([type='radio']):not([type='checkbox']),
 	textarea { font: inherit; font-weight: 500; font-size: 1rem; color: var(--ink); min-height: 2.75rem; box-sizing: border-box; width: 100%; padding: 0.55rem 0.8rem; border: 1.5px solid #dccfb4; border-radius: 0.7rem; background: #fffaf0; }
+	input[type='date'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
+	input[type='date']::-webkit-date-and-time-value { text-align: left; }
 	textarea { resize: vertical; }
 	input::placeholder, textarea::placeholder { color: #a8957f; }
 	fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -87,5 +89,9 @@
 	.private-text { display: grid; }
 	.private-text strong { font-size: 1rem; }
 	.private-text small { color: var(--faint); font-size: 0.82rem; }
+	@media (max-width: 480px) {
+		.scroll { padding: 0 0 2rem; }
+		.sheet { width: 100%; margin: 0 0 auto; border-radius: 0; box-shadow: none; padding: 1.7rem 1.25rem 1.4rem; }
+	}
 	@media (prefers-reduced-motion: reduce) { .chip span, .track, .knob { transition: none; } }
 </style>

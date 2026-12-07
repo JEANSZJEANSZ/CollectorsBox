@@ -7,6 +7,7 @@
 	import { newItemMeta } from '../submit';
 	import { outputSize, warpQuad, type Pixels } from '../warp';
 	import { bitmapToPixels } from '../pixels';
+	import { fitBack } from '../fitBack';
 	import { enqueueItem, flushQueue } from '#lib/offline/queue';
 	import type { ItemDTO, Kind, NewItemMeta } from '#lib/shared/types';
 	import BackStep from './BackStep.svelte';
@@ -60,6 +61,11 @@
 	}
 
 	function cutResult(r: { pixels: Pixels; outline: [number, number][] }) {
+		if (target === 'back') {
+			back = fitBack(r.pixels, front!.pixels, front!.kind);
+			step = 'details';
+			return;
+		}
 		front = { pixels: r.pixels, kind: 'cutout', outline: r.outline };
 		step = 'blur';
 	}
@@ -104,7 +110,7 @@
 	<CropStep
 		{bitmap}
 		onconfirm={cropped}
-		oncutout={target === 'front' ? () => (step = 'cutout') : null}
+		oncutout={() => (step = 'cutout')}
 		onback={() => (step = 'camera')}
 	/>
 {:else if step === 'cutout' && bitmap}
@@ -120,5 +126,5 @@
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 
 <style>
-	.err { position: fixed; left: 1rem; right: 1rem; bottom: 6rem; z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 1rem; border-radius: 0.8rem; text-align: center; font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+	.err { position: fixed; left: 1rem; right: 1rem; bottom: 6rem; z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 1rem; border-radius: 0.8rem; text-align: center; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
 </style>
