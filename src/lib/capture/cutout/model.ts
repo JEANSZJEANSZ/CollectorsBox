@@ -35,7 +35,7 @@ export function loadCutoutModel(onProgress?: (fraction: number) => void): Promis
 	if (session) return Promise.resolve();
 	loading ??= (async () => {
 		try {
-			const ort = await import('onnxruntime-web');
+			const ort = await import('onnxruntime-web/wasm');
 			ort.env.wasm.wasmPaths = '/ort/';
 			ort.env.wasm.numThreads = 1;
 			const bytes = await fetchWithProgress(MODEL_URL, onProgress);
@@ -62,7 +62,7 @@ export async function cutoutMask(
 	img: ImageBitmap
 ): Promise<{ mask: Uint8ClampedArray; width: number; height: number }> {
 	if (!session) throw new CaptureError('model_unavailable', MESSAGES.model_unavailable);
-	const ort = await import('onnxruntime-web');
+	const ort = await import('onnxruntime-web/wasm');
 
 	const c = canvas(SIZE, SIZE);
 	const ctx = c.getContext('2d') as CanvasRenderingContext2D;
