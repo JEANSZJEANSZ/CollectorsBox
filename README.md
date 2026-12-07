@@ -1,56 +1,80 @@
-# sv
+# Collector's Box
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+A cozy little desk for the small things you keep: ticket stubs, postcards, pressed flowers, wrappers, notes. Snap a keepsake with your phone and it lands on a 3D desk as a real object you can pick up, toss and stack. Every month gets its own box on the shelf.
 
-## Creating a project
+Live at **[collectors-box.marqotone.space](https://collectors-box.marqotone.space)** (invite only).
 
-If you're seeing this, you've probably already done this step. Congrats!
+## What it does
 
-```sh
-# create a new project
-npx sv create my-app
-```
+- **Snap and keep.** Take a photo or pick one from your gallery. Crop it flat as a card, or cut the object out of its background right in the browser, then blur anything private. You can also add the back side.
+- **A desk with physics.** Keepsakes are 3D objects you can drag, drop and inspect up close. Wherever you leave them, the desk remembers.
+- **Monthly boxes.** Each month's things go in a labelled box on the shelf. Open a box to spread it out, put it back, tidy up, and switch between years.
+- **Daily streak.** A little desk calendar counts the days in a row you've added something.
+- **Friends.** Invite people with a link and visit their desks read only. Private items stay private.
+- **Trash with second chances.** Drop something in the bin to delete it, and restore it any time within 30 days.
+- **Works offline.** Installable as an app. If you snap something without a connection, it waits on your phone and uploads later.
 
-To recreate this project with the same configuration:
+## Stack
 
-```sh
-# recreate this project
-npx sv@1.7.1 create --template minimal --types ts --no-install cb-scaffold
-```
+| Part | Tech |
+| --- | --- |
+| App | [SvelteKit](https://svelte.dev/docs/kit) with Svelte 5 runes, TypeScript |
+| 3D and physics | [Threlte](https://threlte.xyz) (three.js) and Rapier |
+| Cut-out | U²-Net (u2netp) running on-device with onnxruntime-web |
+| Hosting | Cloudflare Workers with static assets |
+| Data | Cloudflare D1 (SQLite) via Drizzle, images in Cloudflare R2 |
+| Sign-in | Google OAuth via [arctic](https://arcticjs.dev) |
+| Offline | Workbox service worker via `@vite-pwa/sveltekit` |
+| Tests | Vitest (unit and server) and Playwright (end to end) |
 
-## Adding features
+## Getting started
 
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+You need Node 24 (see `.nvmrc`) and npm.
 
 ```sh
+npm install
+cp .dev.vars.example .dev.vars   # fill in your Google OAuth client, or keep DEV_LOGIN=1
+npm run db:migrate:local
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+With `DEV_LOGIN=1` in `.dev.vars`, you can sign in locally without Google. This only works in development and is refused in production builds.
 
-To create a production version of your app:
+## Scripts
 
-```sh
-npm run build
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run preview` | Serve the production build locally |
+| `npm run check` | Type check with svelte-check |
+| `npm test` | Unit and server tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests (Playwright, uses installed Microsoft Edge) |
+| `npm run test:pwa` | Offline and service worker test against the production preview |
+| `npm run db:migrate:local` | Apply D1 migrations locally |
+| `npm run db:migrate:remote` | Apply D1 migrations to the deployed database |
+| `npm run deploy` | Build and deploy to Cloudflare |
+
+## Project layout
+
+```
+src/
+  lib/
+    capture/   photo decode, crop, cut-out, blur, encode and the capture screens
+    scene/     the 3D desk: shelf, boxes, items, trash can, camera and physics
+    server/    D1 access, auth, items, friends, invites, validation
+    offline/   upload queue for snaps taken without a connection
+    ui/        shared UI: icons, ticket, buttons
+  routes/      pages (desk, login, invite, friends, visit a desk) and API endpoints
+migrations/    D1 schema
+e2e/           Playwright tests
+tests/server/  server tests against a local D1
 ```
 
-You can preview the production build with `npm run preview`.
+## Deploying
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+The whole app runs on Cloudflare's free tier. See [docs/DEPLOY.md](docs/DEPLOY.md) for the full walk-through: database, image bucket, Google sign-in, secrets and migrations.
+
+## Credits
+
+- Cut-out model: [U²-Net](https://github.com/xuebinqin/U-2-Net) (u2netp) by Xuebin Qin et al., Apache 2.0. The file is distributed via [rembg](https://github.com/danielgatis/rembg).
