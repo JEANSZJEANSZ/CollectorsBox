@@ -20,7 +20,7 @@ test('invite, visit read-only, and lose access after removal', async ({ browser 
 	const link = await ana.getByLabel('Invite link').inputValue();
 	await ben.goto(new URL(link).pathname);
 	await ben.waitForLoadState('networkidle');
-	await ben.getByRole('button', { name: 'Add friend' }).click();
+	await ben.getByRole('button', { name: `Add ana-${stamp} as a friend` }).click();
 	await ben.waitForURL('**/friends');
 	await expect(ben.getByText(`ana-${stamp}`)).toBeVisible();
 	await expect(ben.getByText(/day streak/)).toBeVisible();
