@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, makePng } from './helpers';
+import { login, makeObjectPng, makePng } from './helpers';
 
 test('snap a keepsake: crop, skip blur and back, save', async ({ page }) => {
 	await login(page);
@@ -77,4 +77,25 @@ test("saves when the browser can't encode WebP (Safari)", async ({ page }) => {
 	const head = (await res.body()).subarray(0, 12).toString('latin1');
 	expect(head.slice(0, 4)).toBe('RIFF');
 	expect(head.slice(8, 12)).toBe('WEBP');
+});
+
+test('save a cut-out keepsake', async ({ page }) => {
+	await login(page);
+	await expect(page.locator('canvas')).toBeVisible();
+	await page.waitForTimeout(1500);
+	await page.getByRole('button', { name: /Snap something/ }).click();
+	await page.setInputFiles('[data-testid=capture-gallery-input]', { name: 'object.png', mimeType: 'image/png', buffer: makeObjectPng() });
+	await page.getByRole('button', { name: 'Cut out shape' }).click();
+	await page.getByRole('button', { name: 'Use this' }).click({ timeout: 120_000 });
+	await page.getByRole('button', { name: 'Skip' }).click(); // blur
+	await page.getByRole('button', { name: 'Skip' }).click(); // back
+	await page.getByRole('button', { name: 'Put it in the box' }).click();
+
+	const month = new Date().toLocaleString('en', { month: 'long' });
+	await expect(page.getByText(`Saved to ${month} box ✨`)).toBeVisible({ timeout: 20_000 });
+
+	const items = (await (await page.request.get('/api/items')).json()).items as { kind: string; outline: unknown[] }[];
+	expect(items).toHaveLength(1);
+	expect(items[0].kind).toBe('cutout');
+	expect(items[0].outline.length).toBeGreaterThan(0);
 });

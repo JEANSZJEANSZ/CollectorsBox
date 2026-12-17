@@ -44,8 +44,8 @@ export async function seedItem(
 	return id;
 }
 
-/** A valid RGB PNG (gradient) built by hand, so the capture test needs no binary fixture. */
-export function makePng(w = 300, h = 450): Buffer {
+/** Encodes an RGB PNG from a per-pixel colour function. */
+function encodePng(w: number, h: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
 	const crcTable = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -74,9 +74,7 @@ export function makePng(w = 300, h = 450): Buffer {
 		raw[y * (w * 3 + 1)] = 0;
 		for (let x = 0; x < w; x++) {
 			const o = y * (w * 3 + 1) + 1 + x * 3;
-			raw[o] = 200 - (y * 80) / h;
-			raw[o + 1] = 120 + (x * 80) / w;
-			raw[o + 2] = 90;
+			[raw[o], raw[o + 1], raw[o + 2]] = pixel(x, y);
 		}
 	}
 	return Buffer.concat([
@@ -85,4 +83,17 @@ export function makePng(w = 300, h = 450): Buffer {
 		chunk('IDAT', deflateSync(raw)),
 		chunk('IEND', Buffer.alloc(0))
 	]);
+}
+
+/** A valid RGB PNG (gradient) built by hand, so the capture test needs no binary fixture. */
+export function makePng(w = 300, h = 450): Buffer {
+	return encodePng(w, h, (x, y) => [200 - (y * 80) / h, 120 + (x * 80) / w, 90]);
+}
+
+/** A dark-red disc on a near-white background: something the cut-out model can find. */
+export function makeObjectPng(w = 500, h = 500): Buffer {
+	const r = Math.min(w, h) * 0.3;
+	return encodePng(w, h, (x, y) =>
+		(x - w / 2) ** 2 + (y - h / 2) ** 2 <= r * r ? [0xc8, 0x28, 0x28] : [0xf5, 0xf5, 0xf5]
+	);
 }
