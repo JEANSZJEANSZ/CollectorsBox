@@ -3,6 +3,8 @@ import { withPwa } from '@vite-pwa/sveltekit';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	// Pre-bundle the cut-out runtime so Vite doesn't re-optimize and reload the page when it first opens.
+	optimizeDeps: { include: ['onnxruntime-web/wasm'] },
 	plugins: [
 		withPwa(
 			{
