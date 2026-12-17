@@ -85,3 +85,11 @@ test('two concurrent flushes send each item once', async () => {
 	await Promise.all([flushQueue(f), flushQueue(f)]);
 	expect(f).toHaveBeenCalledTimes(1);
 });
+
+test('a cut-out outline survives the queue as plain data', async () => {
+	const outline: [number, number][] = [[0.1, 0.2], [0.8, 0.2], [0.5, 0.9]];
+	const e = entry();
+	await enqueueItem({ ...e, meta: { ...e.meta, kind: 'cutout', outline } });
+	const [stored] = await pendingItems();
+	expect(stored.meta.outline).toEqual(outline);
+});

@@ -27,8 +27,8 @@
 	let step = $state<Step>('camera');
 	let target = $state<'front' | 'back'>('front');
 	let bitmap = $state<ImageBitmap | null>(null);
-	let front = $state<{ pixels: Pixels; kind: Kind; outline: [number, number][] | null } | null>(null);
-	let back = $state<Pixels | null>(null);
+	let front = $state.raw<{ pixels: Pixels; kind: Kind; outline: [number, number][] | null } | null>(null);
+	let back = $state.raw<Pixels | null>(null);
 	let error = $state<string | null>(null);
 	let saving = $state(false);
 
