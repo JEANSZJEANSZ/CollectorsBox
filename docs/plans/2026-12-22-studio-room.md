@@ -1,0 +1,24 @@
+# The studio: a Hozy-level room
+
+## Decided by the creator (2026-12-22)
+
+- Target: the look of the game Hozy. A cutaway room like a dollhouse, detailed furniture, soft realistic light, sun patches with leaf shadows.
+- Style: a **plant-filled studio**. Tall window, many hanging and potted plants, light wood, linen and rattan.
+- The app opens on the whole room. Tapping the desk or shelf glides the camera in to today's desk view, where keepsakes are played with.
+- Every model is made for this app, in Blender, from scripts in `art/room/`. No downloaded models.
+
+This replaces the earlier decision to leave the room out.
+
+## How it works
+
+- `art/room/build.py` builds the room in the app's own coordinates, so the desk, shelf, boxes and physics stay where they are. App `(x, y, z)` in cm is Blender `(x, -z, y)` / 100.
+- The room itself (walls, floor, furniture, plants) is static. Its light is calculated once in Blender (Cycles) and saved as light textures for several times of day. The app blends between them by the clock, so the phone does almost no lighting work.
+- Light is stored separately from colour, so "Make it your own" can still recolour walls, wood and lamp.
+- Boxes, keepsakes, streak calendar, trash can and the save moment stay live objects.
+
+## Steps
+
+1. **Look test:** one still picture. The creator approves the room before anything else is built.
+2. Export the room and light textures. Budget: about 6 MB to download, 150k triangles, 60 fps on a mid-range phone.
+3. Replace the code-built room, add the room view and the glide to the desk.
+4. Reconnect decorating, clock light, friends' visits and offline use. Test, then compare against the approved picture.
