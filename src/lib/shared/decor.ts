@@ -34,7 +34,9 @@ interface Named {
 }
 interface Prop extends Named {
 	/** Where it goes in the room. */
-	place: 'floor' | 'wall' | 'shelf';
+	place: 'floor' | 'wall' | 'shelf' | 'desk';
+	/** On a desk nobody has decorated yet. */
+	starter?: boolean;
 }
 
 const walls = {
@@ -87,11 +89,14 @@ const plants = {
 } satisfies Record<string, Named>;
 
 const props = {
-	rug: { label: 'Rug', place: 'floor' },
-	lights: { label: 'Fairy lights', place: 'shelf' },
+	mat: { label: 'Desk mat', place: 'desk', starter: true },
+	mug: { label: 'Mug of tea', place: 'desk', starter: true },
+	candle: { label: 'Candle', place: 'desk', starter: true },
+	rug: { label: 'Rug', place: 'floor', starter: true },
+	lights: { label: 'Fairy lights', place: 'shelf', starter: true },
 	clock: { label: 'Wall clock', place: 'wall' },
-	picture: { label: 'Picture', place: 'wall' },
-	books: { label: 'Books', place: 'floor' },
+	picture: { label: 'Picture', place: 'wall', starter: true },
+	books: { label: 'Books', place: 'floor', starter: true },
 	cat: { label: 'Sleeping cat', place: 'floor' }
 } satisfies Record<string, Prop>;
 
@@ -120,14 +125,16 @@ function pick<K extends string>(list: Record<K, unknown>, id: unknown): K {
 /** Turns anything into a decor this catalogue can show. Unknown or missing ids become the default. */
 export function normalizeDecor(raw: unknown): Decor {
 	const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-	const chosen: unknown[] = Array.isArray(r.props) ? r.props : [];
+	const all = Object.keys(PROPS) as PropId[];
+	// An empty list is a choice; no list at all means a desk that was never decorated.
+	const chosen: unknown[] = Array.isArray(r.props) ? r.props : all.filter((id) => PROPS[id].starter);
 	return {
 		wall: pick(WALLS, r.wall),
 		wood: pick(WOODS, r.wood),
 		boxes: pick(BOX_SETS, r.boxes),
 		lamp: pick(LAMPS, r.lamp),
 		plant: pick(PLANTS, r.plant),
-		props: (Object.keys(PROPS) as PropId[]).filter((id) => chosen.includes(id)) // catalogue order, no duplicates
+		props: all.filter((id) => chosen.includes(id)) // catalogue order, no duplicates
 	};
 }
 

@@ -9,7 +9,7 @@ export const WALL_H = 15;
 /** Plane height used for dragging items. */
 export const DRAG_Y = 6;
 export const OPEN_BOX_POS: Vec3 = [-38, 0, -20];
-export const TRASH_POS: Vec3 = [46, FLOOR_Y, 14];
+export const TRASH_POS: Vec3 = [36, FLOOR_Y, 21];
 export const PAPER = '#f3ead8';
 export const PAPER_EDGE = '#e8dcc3';
 export const GRAVITY: Vec3 = [0, -981, 0];

@@ -28,7 +28,7 @@
 	onDestroy(() => face.dispose());
 </script>
 
-<T.Group position={[42, 84, -99]}>
+<T.Group position={[49, 84, -99]}>
 	<T.Mesh position={[0, 0, 0.8]} rotation.x={Math.PI / 2}>
 		<T.CylinderGeometry args={[R + 1.3, R + 1.3, 1.6, 28]} />
 		<T.MeshStandardMaterial color="#b9704c" roughness={0.8} />

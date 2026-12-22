@@ -15,24 +15,25 @@ test('picked decor is saved with Done and is still there after a reload', async 
 	let panel = await openPanel(page);
 	await panel.getByRole('radio', { name: 'Sage' }).check();
 	await panel.getByRole('tab', { name: 'Extras' }).click();
-	await panel.getByRole('checkbox', { name: 'Rug' }).check();
+	await panel.getByRole('checkbox', { name: 'Sleeping cat' }).check();
 	await panel.getByRole('button', { name: 'Done' }).click();
 	await expect(panel).toBeHidden();
 
 	await page.reload();
-	expect(await saved(page)).toMatchObject({ wall: 'sage', props: ['rug'] });
+	expect(await saved(page)).toMatchObject({ wall: 'sage', props: expect.arrayContaining(['rug', 'cat']) });
 	panel = await openPanel(page);
 	await expect(panel.getByRole('radio', { name: 'Sage' })).toBeChecked();
 });
 
 test('closing with the X puts everything back', async ({ page }) => {
 	await login(page);
+	const before = await saved(page);
 	let panel = await openPanel(page);
 	await panel.getByRole('radio', { name: 'Dusk blue' }).check();
 	await panel.getByRole('button', { name: 'Close without saving' }).click();
 	await expect(panel).toBeHidden();
 
-	expect(await saved(page)).toMatchObject({ wall: 'cream', props: [] });
+	expect(await saved(page)).toEqual(before);
 	panel = await openPanel(page);
 	await expect(panel.getByRole('radio', { name: 'Cream' })).toBeChecked();
 });

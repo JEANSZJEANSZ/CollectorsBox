@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Canvas } from '@threlte/core';
+	import { NeutralToneMapping } from 'three';
 	import type { ItemDTO } from '#lib/shared/types';
 	import { DEFAULT_DECOR, type Decor } from '#lib/shared/decor';
 	import { boxLabel, monthKeys } from './constants';
@@ -43,7 +44,8 @@
 </script>
 
 <div class="stage">
-	<Canvas dpr={[1, 2]} shadows>
+	<!-- Neutral keeps wood warm and photos true; the default washes colours out. -->
+	<Canvas dpr={[1, 2]} shadows toneMapping={NeutralToneMapping}>
 		<SceneContent
 			{store}
 			{decor}
@@ -56,6 +58,7 @@
 			{oncalendar}
 		/>
 	</Canvas>
+	<div class="vignette"></div>
 	<!-- Accessible list of boxes: the same action as tapping a box on the shelf. -->
 	<ul class="boxes">
 		{#each keys as key (key)}
@@ -77,6 +80,12 @@
 		inset: 0;
 		background: #efe0c8;
 		touch-action: none;
+	}
+	.vignette {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: radial-gradient(ellipse 85% 70% at 50% 48%, transparent 55%, rgba(66, 30, 12, 0.3));
 	}
 	.boxes,
 	.sr {

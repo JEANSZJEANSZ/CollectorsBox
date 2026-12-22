@@ -35,7 +35,7 @@
 	onDestroy(() => art.dispose());
 </script>
 
-<T.Group position={[-38, 84, -99]}>
+<T.Group position={[-46, 84, -99]}>
 	<T.Mesh position={[0, 0, 0.8]}>
 		<T.BoxGeometry args={[30, 23, 1.6]} />
 		<T.MeshStandardMaterial color={WOODS[wood].shelf} roughness={0.85} />

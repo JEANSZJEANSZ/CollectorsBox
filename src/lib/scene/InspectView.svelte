@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '#lib/ui/Icon.svelte';
 	import { Canvas } from '@threlte/core';
+	import { NeutralToneMapping } from 'three';
 	import type { ItemDTO, Tag } from '#lib/shared/types';
 	import { TAGS } from '#lib/shared/types';
 	import InspectScene from './InspectScene.svelte';
@@ -72,7 +73,7 @@
 <div class="overlay" role="dialog" aria-label="Item details">
 	<button class="close" onclick={onclose} aria-label="Close"><Icon name="close" size={24} /></button>
 	<div class="view" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
-		<Canvas dpr={[1, 2]}>
+		<Canvas dpr={[1, 2]} toneMapping={NeutralToneMapping}>
 			<InspectScene {item} {yaw} {pitch} />
 		</Canvas>
 	</div>

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor } from './decor';
 
+const starters = Object.entries(PROPS).flatMap(([id, p]) => (p.starter ? [id] : []));
 const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', props: ['rug', 'cat'] };
 
 describe('normalizeDecor', () => {
@@ -23,18 +24,24 @@ describe('normalizeDecor', () => {
 
 	test('names inherited from Object.prototype are not ids', () => {
 		const raw = JSON.parse('{"wall":"toString","wood":"__proto__","boxes":"constructor","props":["valueOf","__proto__"]}');
-		expect(normalizeDecor(raw)).toEqual(DEFAULT_DECOR);
+		expect(normalizeDecor(raw)).toEqual({ ...DEFAULT_DECOR, props: [] });
 	});
 
 	test('props are deduplicated and unknown ones dropped', () => {
 		expect(normalizeDecor({ props: ['cat', 'dragon', 'rug', 'cat', null, { a: 1 }] }).props).toEqual(['rug', 'cat']);
-		expect(normalizeDecor({ props: 'cat' }).props).toEqual([]);
+	});
+
+	test('an empty list stays empty; only a desk never decorated gets the starter extras', () => {
+		expect(starters.length).toBeGreaterThan(0);
+		expect(normalizeDecor({ ...full, props: [] }).props).toEqual([]);
+		expect(normalizeDecor(null).props).toEqual(starters);
+		expect(normalizeDecor({ props: 'cat' }).props).toEqual(starters);
 	});
 
 	test('extra fields are dropped and the default is never shared', () => {
 		expect(normalizeDecor({ ...full, evil: 'x' })).toEqual(full);
 		normalizeDecor(null).props.push('cat');
-		expect(DEFAULT_DECOR.props).toEqual([]);
+		expect(DEFAULT_DECOR.props).toEqual(starters);
 	});
 });
 
@@ -46,7 +53,7 @@ describe('catalogue', () => {
 			boxes: Object.keys(BOX_SETS)[0],
 			lamp: Object.keys(LAMPS)[0],
 			plant: Object.keys(PLANTS)[0],
-			props: []
+			props: starters
 		});
 	});
 
