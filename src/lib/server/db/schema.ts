@@ -80,3 +80,13 @@ export const invites = sqliteTable('invites', {
 	usedBy: text('used_by'),
 	expiresAt: integer('expires_at').notNull()
 });
+
+/** How each person has decorated their desk. No row means the default look. */
+export const decors = sqliteTable('decors', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	/** A Decor as JSON. Always read through normalizeDecor. */
+	data: text('data').notNull(),
+	updatedAt: integer('updated_at').notNull()
+});

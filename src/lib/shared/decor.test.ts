@@ -1,0 +1,65 @@
+import { describe, expect, test } from 'vitest';
+import { BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor } from './decor';
+
+const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', props: ['rug', 'cat'] };
+
+describe('normalizeDecor', () => {
+	test('keeps a valid decor', () => {
+		expect(normalizeDecor(full)).toEqual(full);
+	});
+
+	test.each([[null], [undefined], ['cream'], [7], [[]], [{}]])('%j becomes the default', (raw) => {
+		expect(normalizeDecor(raw)).toEqual(DEFAULT_DECOR);
+	});
+
+	test('unknown, missing or wrongly typed ids fall back one by one', () => {
+		expect(normalizeDecor({ ...full, wall: 'neon', wood: 3, lamp: undefined })).toEqual({
+			...full,
+			wall: DEFAULT_DECOR.wall,
+			wood: DEFAULT_DECOR.wood,
+			lamp: DEFAULT_DECOR.lamp
+		});
+	});
+
+	test('names inherited from Object.prototype are not ids', () => {
+		const raw = JSON.parse('{"wall":"toString","wood":"__proto__","boxes":"constructor","props":["valueOf","__proto__"]}');
+		expect(normalizeDecor(raw)).toEqual(DEFAULT_DECOR);
+	});
+
+	test('props are deduplicated and unknown ones dropped', () => {
+		expect(normalizeDecor({ props: ['cat', 'dragon', 'rug', 'cat', null, { a: 1 }] }).props).toEqual(['rug', 'cat']);
+		expect(normalizeDecor({ props: 'cat' }).props).toEqual([]);
+	});
+
+	test('extra fields are dropped and the default is never shared', () => {
+		expect(normalizeDecor({ ...full, evil: 'x' })).toEqual(full);
+		normalizeDecor(null).props.push('cat');
+		expect(DEFAULT_DECOR.props).toEqual([]);
+	});
+});
+
+describe('catalogue', () => {
+	test('the first entry of each list is the default', () => {
+		expect(DEFAULT_DECOR).toEqual({
+			wall: Object.keys(WALLS)[0],
+			wood: Object.keys(WOODS)[0],
+			boxes: Object.keys(BOX_SETS)[0],
+			lamp: Object.keys(LAMPS)[0],
+			plant: Object.keys(PLANTS)[0],
+			props: []
+		});
+	});
+
+	test('every box set has twelve different colours', () => {
+		for (const set of Object.values(BOX_SETS)) {
+			expect(set.colors).toHaveLength(12);
+			expect(new Set(set.colors).size).toBe(12);
+			for (const c of set.colors) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+		}
+	});
+
+	test('labels are short and plain ASCII', () => {
+		for (const list of [WALLS, WOODS, BOX_SETS, LAMPS, PLANTS, PROPS])
+			for (const { label } of Object.values(list)) expect(label).toMatch(/^[A-Za-z ]{2,14}$/);
+	});
+});

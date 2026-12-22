@@ -34,6 +34,7 @@
 	{:then { default: Scene }}
 		<Scene
 			{store}
+			decor={data.decor}
 			saver={null}
 			streak={data.streak.current}
 			onInspect={(i: ItemDTO) => (inspecting = i)}

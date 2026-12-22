@@ -4,16 +4,12 @@
 	import { LAMPS, WOODS, type Decor } from '#lib/shared/decor';
 	import { useAmbience } from './ambience.svelte.ts';
 	import { DESK_D, DESK_HEIGHT, DESK_W, WALL_H } from './constants';
+	import Plant from './props/Plant.svelte';
 
 	let { decor }: { decor: Decor } = $props();
 	const ambience = useAmbience();
 	const wood = $derived(WOODS[decor.wood]);
-	const leaves: [number, number, number, number][] = [
-		[0, 13, 0, 5],
-		[-3.5, 10, 1.5, 3.6],
-		[3.2, 11, -1, 3.8],
-		[0.5, 17, 1, 3.2]
-	];
+	const lamp = $derived(LAMPS[decor.lamp]);
 </script>
 
 <!-- desk -->
@@ -47,22 +43,13 @@
 	</T.Mesh>
 	<T.Mesh position={[0, 32, 0]} castShadow>
 		<T.ConeGeometry args={[9, 9, 12, 1, true]} />
-		<T.MeshStandardMaterial color={LAMPS[decor.lamp].shade} side={2} emissive="#ffb050" emissiveIntensity={ambience.current.lampGlow} />
+		<T.MeshStandardMaterial color={lamp.shade} side={2} emissive={lamp.glow} emissiveIntensity={ambience.current.lampGlow} />
 	</T.Mesh>
 </T.Group>
 <T.Group position={[34, 15, -28]}><Collider shape="cylinder" args={[15, 7]} /></T.Group>
 
 <!-- plant -->
-<T.Group position={[54, 0, -26]}>
-	<T.Mesh position={[0, 4, 0]} castShadow>
-		<T.CylinderGeometry args={[5, 4, 8, 10]} />
-		<T.MeshStandardMaterial color="#c8704d" roughness={0.8} />
-	</T.Mesh>
-	{#each leaves as [x, y, z, r]}
-		<T.Mesh position={[x, y, z]} castShadow>
-			<T.IcosahedronGeometry args={[r, 0]} />
-			<T.MeshStandardMaterial color="#6f9a5a" flatShading />
-		</T.Mesh>
-	{/each}
-</T.Group>
-<T.Group position={[54, 10, -26]}><Collider shape="cylinder" args={[10, 5]} /></T.Group>
+{#if decor.plant !== 'none'}
+	<T.Group position={[54, 0, -26]}><Plant kind={decor.plant} /></T.Group>
+	<T.Group position={[54, 10, -26]}><Collider shape="cylinder" args={[10, 5]} /></T.Group>
+{/if}
