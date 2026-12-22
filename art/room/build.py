@@ -1,7 +1,7 @@
 """Builds the studio room and renders a still picture of it.
 
 blender -b --factory-startup -P art/room/build.py -- --bake --out DIR      (then art/room/pack.py DIR)
-blender -b --factory-startup -P art/room/build.py -- --out look.png [--samples 128] [--width 1080] [--height 1350] [--view room|desk] [--time day|gold|night]
+blender -b --factory-startup -P art/room/build.py -- --out look.png [--samples 128] [--width 1080] [--height 1350] [--view room|desk|cat] [--time day|gold|night]
 """
 import math
 import os
@@ -57,7 +57,10 @@ CORAL = mat('coral', '#e07a68', .7, 'leaf', 1, '#d0604f')
 BUTTER = mat('butter', '#f0c26a', .7, 'leaf', 1, '#e4ad4c')
 PINK = mat('pink', '#e9a0ae', .7, 'leaf', 1, '#dc8497')
 TEA = mat('tea', '#8a4f2a', .3)
-FUR = mat('fur', '#e8ab68', .95, 'fur', 1, '#c27d3e')
+FUR = mat('fur', '#e9ad69', .95)
+TABBY = mat('tabby', '#e9ad69', .95, 'fur', 1, '#c47c3c')
+DARKFUR = mat('darkfur', '#c47c3c', .95)
+CHEST = mat('chest', '#fbeed6', .95)
 INK = mat('ink', '#4a2f22', .9)
 NOSE = mat('nose', '#b86a58', .7)
 
@@ -254,11 +257,8 @@ def rug(at, rx, rz):
         tube([ring(1.01, y + .7, a), ring(1.13, y + .4, a + R.uniform(-.03, .03))], .38, IVORY)
 
 
-def cat(at, turn):
-    """Asleep in a ring: soft lumps melted together."""
-    before = set(scene.objects)
-    lumps = [((0, 5.4, -1), (12.5, 6.2, 9.5)), ((-7, 5, 3), (7.6, 5.8, 7.4)), ((9.5, 5.6, 5), (6.2, 5.6, 5.4)), ((9, 4, 9), (3.4, 2.8, 2.6)),
-             ((3, 2.2, 10), (4.5, 2, 2.2)), ((-12, 2.4, 5), (3.4, 2.4, 5)), ((-7, 2.2, 11), (6, 2.1, 2.4)), ((0, 2, 12.4), (4.4, 1.8, 2))]
+def melt(lumps, m, voxel=.006, soften=4, extra=None):
+    """One soft shape from overlapping ellipsoids ((x, y, z), (half sizes)) in cm, plus loose (vertices, faces)."""
     v, f = [], []
     for (x, y, z), (a, b, c) in lumps:
         base = len(v)
@@ -267,22 +267,56 @@ def cat(at, turn):
                 p, q = i / 12 * math.pi, j / 18 * math.tau
                 v.append(P(x + a * math.sin(p) * math.cos(q), y + b * math.cos(p), z + c * math.sin(p) * math.sin(q)))
         f += [(base + i * 18 + j, base + i * 18 + (j + 1) % 18, base + (i + 1) * 18 + (j + 1) % 18, base + (i + 1) * 18 + j) for i in range(12) for j in range(18)]
-    for x, lean in ((6.2, -.8), (12.6, .8)):  # ears
+    for ev, ef in extra or []:
         base = len(v)
-        v += [P(x - 2.1, 9, 5), P(x + 2.1, 9, 5), P(x, 9, 7), P(x, 9, 3.4), P(x + lean, 14.4, 5)]
-        f += [(base, base + 2, base + 4), (base + 2, base + 1, base + 4), (base + 1, base + 3, base + 4), (base + 3, base, base + 4), (base, base + 3, base + 1, base + 2)]
-    o = tag(mesh('cat', v, f, FUR, True), True)
-    m = o.modifiers.new('r', 'REMESH')
-    m.mode, m.voxel_size, m.use_smooth_shade = 'VOXEL', .0055, True
-    s = o.modifiers.new('s', 'SMOOTH')
-    s.iterations = 5
+        v += ev
+        f += [tuple(base + q for q in face) for face in ef]
+    o = tag(mesh('melt', v, f, m, True), True)
+    r = o.modifiers.new('r', 'REMESH')
+    r.mode, r.voxel_size, r.use_smooth_shade = 'VOXEL', voxel, True
+    o.modifiers.new('s', 'SMOOTH').iterations = soften
     if BAKE:
         o.modifiers.new('d', 'DECIMATE').ratio = .4
-    for x, lean in ((6.9, .3), (11.6, .3)):  # closed eyes
-        tube([(x - 1.2, 6.6, 10), (x, 6, 10.4), (x + 1.2, 6.6, 10)], .24, INK)
-    tag(lathe([(0, -.5), (.7, 0), (0, .5)], (9.2, 5.2, 11.5), NOSE, 10), True)
+    return o
+
+
+def cat(at, turn):
+    """Asleep on its paws: arched back, round head, tail wrapped round the front. Separate parts, so none of it melts away."""
+    before = set(scene.objects)
+    melt([((-1, 8, -2), (11.5, 8, 8)), ((-8, 6.4, 1.5), (7.4, 6.6, 7)), ((6, 7, 0), (6.5, 6.6, 6.2))], TABBY)
+    # head, a little turned and resting on the paws
+    hx, hy, hz = 8.6, 9.6, 8
+    ears = []
+    for side in (-1, 1):
+        x = hx + side * 4.1
+        ears.append(([P(x - 3.5, hy + 2, hz - .2), P(x + 3.5, hy + 2, hz - .2), P(x, hy + 2, hz + 3), P(x, hy + 2, hz - 3.4), P(x + side * 1.1, hy + 11, hz - .3)],
+                     [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (0, 3, 1, 2)]))
+    melt([((hx, hy, hz), (7.2, 6.1, 6)), ((hx - 3.2, hy - 1.8, hz + 1.6), (3.8, 3.5, 3.8)), ((hx + 3.2, hy - 1.8, hz + 1.6), (3.8, 3.5, 3.8))], FUR, .0045, 2, ears)
+    for side in (-1, 1):  # inside of the ears
+        x = hx + side * 4.35
+        tag(mesh('ear', [P(x - 1.5, hy + 4.7, hz + 2.25), P(x + 1.5, hy + 4.7, hz + 2.25), P(x + side * .7, hy + 8.2, hz + 1.05)], [(0, 1, 2)], NOSE), True)
+    melt([((hx - 1.5, hy - 2.7, hz + 5.2), (2.3, 1.8, 1.7)), ((hx + 1.5, hy - 2.7, hz + 5.2), (2.3, 1.8, 1.7)), ((hx, hy - 4, hz + 4.4), (2.2, 1.5, 1.7))], CHEST, .004, 2)
+    melt([((hx, hy - 1.5, hz + 6.7), (.95, .6, .5))], NOSE, .003, 1)
+    for side in (-1, 1):  # closed eyes
+        x = hx + side * 3.5
+        tube([(x - 1.6, hy + .7, hz + 5.45), (x, hy - .7, hz + 6), (x + 1.6, hy + .7, hz + 5.45)], .3, INK)
+    for k, dx in enumerate((-1.7, 0, 1.7)):  # forehead marks
+        tube([(hx + dx, hy + 3.4 + (k == 1) * .4, hz + 5.05 - (k == 1) * .2), (hx + dx * .9, hy + 5.6, hz + 2.9)], .42, DARKFUR)
+    melt([((hx - 2.6, 2, hz + 3.6), (2.6, 2.1, 4.4)), ((hx + 2.6, 2, hz + 3.8), (2.6, 2.1, 4.4)), ((hx, 2.6, hz - 1), (6, 3, 4))], CHEST, .0045, 2)
+    # tail
+    path = [Vector(p) for p in ((-13.5, 3.4, -5), (-17, 2.8, 1.5), (-15.5, 2.6, 8.5), (-9.5, 2.6, 13), (-2.5, 2.7, 13.6))]
+    beads = []
+    for i in range(25):
+        q = i / 24 * (len(path) - 1)
+        k = min(int(q), len(path) - 2)
+        a, b, c, d = path[max(k - 1, 0)], path[k], path[k + 1], path[min(k + 2, len(path) - 1)]
+        s = q - k
+        p = .5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s ** 3)
+        beads.append((tuple(p), (2.5 - i * .015,) * 3))
+    melt(beads[:20], TABBY, .005, 3)
+    melt([(p, (r[0] + .12,) * 3) for p, r in beads[19:]], CHEST, .005, 3)
     bpy.context.view_layer.update()
-    place = Matrix.Translation(P(*at)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(1.12, 4)
+    place = Matrix.Translation(P(*at)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(1.15, 4)
     for o in set(scene.objects) - before:
         o.matrix_world = place @ o.matrix_world
 
@@ -504,6 +538,9 @@ co = bpy.data.objects.new('cam', cam)
 if arg('view', 'room') == 'room':
     cam.angle = math.radians(34.5)
     aim(co, (430, 330, 610), (-18, 36, 12))
+elif arg('view', 'room') == 'cat':
+    cam.angle = math.radians(30)
+    aim(co, (3, 48, 165), (-81, -16, 69))
 else:
     cam.angle = math.radians(42)
     aim(co, (0, 150, 160), (0, 18, -14))

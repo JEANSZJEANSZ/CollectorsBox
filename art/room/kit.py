@@ -137,10 +137,10 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
     elif kind == 'fur':
         w = N.new('ShaderNodeTexWave')
         w.inputs['Scale'].default_value = 7 * scale
-        w.inputs['Distortion'].default_value = 5
+        w.inputs['Distortion'].default_value = 1.1  # soft, nearly even stripes across the back
         w.inputs['Detail Scale'].default_value = 1.2
         L.new(tc, w.inputs['Vector'])
-        out = ramp(w.outputs[1], color2 or color, color, .12, .42).outputs[0]
+        out = ramp(w.outputs[1], color2 or color, color, .2, .38).outputs[0]
     elif kind == 'glaze':
         out = ramp(noise(26, 6, tc).outputs[0], color2 or color, color, .35, .5).outputs[0]
     if out:
