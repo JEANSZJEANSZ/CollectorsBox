@@ -159,7 +159,7 @@
 		background: linear-gradient(to bottom, rgba(31, 23, 18, 0.75), transparent);
 		pointer-events: none;
 	}
-	.title span { font-weight: 700; font-size: 0.98rem; color: #fbf4e4; padding: 0.35rem 0.9rem; border-radius: 999px; background: rgba(31, 23, 18, 0.45); }
+	.title span { font: 600 0.98rem var(--hand); color: var(--ink); padding: 0.35rem 1rem; border-radius: 0.15rem; background: var(--slip); }
 	.mid { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 0.9rem; text-align: center; padding: 1.5rem; }
 	.msg { margin: 0; color: #eadcc1; max-width: 22rem; line-height: 1.45; }
 	.nocam-icon { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 50%; background: rgba(251, 244, 228, 0.1); color: var(--band); }
@@ -173,7 +173,7 @@
 	.bar {
 		position: absolute; z-index: 2; left: 0; right: 0; bottom: 0;
 		display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 0.4rem; align-items: center;
-		padding: 2.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+		padding: 2.5rem 0.9rem calc(1.25rem + env(safe-area-inset-bottom));
 		background: linear-gradient(to top, rgba(31, 23, 18, 0.88) 55%, transparent);
 	}
 	.side { display: flex; }
@@ -181,10 +181,9 @@
 	.side.end { justify-content: flex-end; }
 	.center { display: flex; justify-content: center; }
 	.cap-btn { min-height: 2.75rem; min-width: 2.75rem; }
-	.side .cap-btn { padding: 0 0.8rem; }
+	.side .cap-btn { padding: 0 0.65rem; font-size: 0.86rem; }
 	.cap-btn :global(svg) { flex-shrink: 0; }
-	.cap-btn.big { min-height: 3.25rem; padding: 0 1rem; background: var(--paper); color: var(--dark); }
-	.cap-btn.big:hover { background: #fff8e8; }
+	.cap-btn.big { min-height: 3.25rem; padding: 0 1rem; }
 	.shutter { width: 4.75rem; height: 4.75rem; padding: 0; border-radius: 50%; border: 4px solid var(--paper); background: var(--dark); display: grid; place-items: center; cursor: pointer; }
 	.shutter span { width: 3.4rem; height: 3.4rem; border-radius: 50%; background: var(--accent); transition: transform 120ms ease; }
 	.shutter:active:not(:disabled) span { transform: scale(0.88); }

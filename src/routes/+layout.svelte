@@ -2,6 +2,7 @@
 	import type { LayoutProps } from './$types';
 
 	import { onMount } from 'svelte';
+	import '../lib/ui/craft/craft.css';
 
 	let { children }: LayoutProps = $props();
 
@@ -17,12 +18,3 @@
 </svelte:head>
 
 {@render children()}
-
-<style>
-	:global(html) {
-		font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
-	}
-	:global(button, input, textarea, select) {
-		font: inherit;
-	}
-</style>

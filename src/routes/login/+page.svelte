@@ -33,7 +33,7 @@
 <style>
 	:global(html, body) {
 		margin: 0;
-		background: #efe0c8;
+		background: var(--linen);
 	}
 	main {
 		min-height: 100dvh;
@@ -41,26 +41,20 @@
 		display: grid;
 		place-items: center;
 		padding: max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem)) 1.25rem 2rem;
-		color: #3a2a20;
-		/* faint wood-grain wash so the ticket sits on something */
-		background:
-			radial-gradient(120% 70% at 50% 0%, #f6ead6 0%, transparent 60%),
-			repeating-linear-gradient(92deg, rgba(120, 84, 52, 0.035) 0 2px, transparent 2px 9px),
-			#efe0c8;
 	}
 	h1 {
 		margin: 0 0 0.9rem;
-		font-size: clamp(2.6rem, 11vw, 3.25rem);
-		line-height: 0.95;
-		font-weight: 800;
-		letter-spacing: -0.03em;
+		font-size: clamp(2.4rem, 10.5vw, 3rem);
+		line-height: 1.05;
+		font-weight: 700;
+		letter-spacing: -0.02em;
 	}
 	.lede {
 		margin: 0;
 		max-width: 19rem;
 		font-size: 1.02rem;
 		line-height: 1.5;
-		color: #5b4636;
+		color: var(--soft);
 	}
 	.google {
 		display: flex;
@@ -69,22 +63,21 @@
 		gap: 0.7rem;
 		min-height: 3.1rem;
 		padding: 0 1.25rem;
-		border-radius: 999px;
-		background: #3b2a20;
-		color: #fbf4e4;
+		border-radius: 0.3rem;
+		background: var(--kraft);
+		color: var(--ink);
+		box-shadow: var(--lift);
+		font-family: var(--hand);
 		font-weight: 700;
 		font-size: 1rem;
 		text-decoration: none;
-		transition: transform 120ms ease, background-color 120ms ease;
-	}
-	.google:hover {
-		background: #2c1f17;
+		transition: transform 120ms ease;
 	}
 	.google:active {
 		transform: translateY(1px);
 	}
 	.google:focus-visible {
-		outline: 3px solid #d96b4a;
+		outline: 3px solid var(--ink);
 		outline-offset: 3px;
 	}
 	.mark {
@@ -99,7 +92,7 @@
 		margin: 0.9rem 0 0;
 		font-size: 0.85rem;
 		text-align: center;
-		color: #7a6553;
+		color: var(--soft);
 	}
 	.error {
 		margin: 0 0 1rem;

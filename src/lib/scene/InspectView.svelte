@@ -71,13 +71,13 @@
 </script>
 
 <div class="overlay" role="dialog" aria-label="Item details">
-	<button class="close" onclick={onclose} aria-label="Close"><Icon name="close" size={24} /></button>
+	<button class="patch close" onclick={onclose} aria-label="Close"><Icon name="close" size={24} /></button>
 	<div class="view" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
 		<Canvas dpr={[1, 2]} toneMapping={NeutralToneMapping}>
 			<InspectScene {item} {yaw} {pitch} />
 		</Canvas>
 	</div>
-	<div class="card">
+	<div class="card hem">
 		{#if editing}
 			<label>Title <input bind:value={title} maxlength="80" /></label>
 			<label>Note <textarea bind:value={note} maxlength="1000" rows="2"></textarea></label>
@@ -88,30 +88,29 @@
 			<label class="row"><input type="checkbox" bind:checked={priv} /> Only me</label>
 			{#if error}<p class="err">{error}</p>{/if}
 			<div class="row">
-				<button onclick={save} disabled={saving}>Save</button>
-				<button class="ghost" onclick={() => (editing = false)}>Cancel</button>
+				<button class="btn" onclick={save} disabled={saving}>Save</button>
+				<button class="btn plain" onclick={() => (editing = false)}>Cancel</button>
 			</div>
 		{:else}
 			<small>{pretty} · {item.tag}{item.isPrivate ? ' · only me' : ''}</small>
 			<h2>{item.title ?? 'Untitled'}</h2>
 			{#if item.note}<p class="note">{item.note}</p>{/if}
-			{#if owner}<button class="ghost" onclick={() => (editing = true)}>Edit</button>{/if}
+			{#if owner}<button class="btn plain edit" onclick={() => (editing = true)}>Edit</button>{/if}
 		{/if}
 	</div>
 </div>
 
 <style>
-	.overlay { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: 1fr auto; background: rgba(43, 31, 22, 0.88); color: #f3ead8; }
+	.overlay { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: 1fr auto; background: rgba(43, 28, 18, 0.88); }
 	.view { touch-action: none; min-height: 0; }
-	.close { position: absolute; top: max(0.75rem, env(safe-area-inset-top, 0px)); right: 0.75rem; z-index: 2; background: none; border: 0; color: inherit; font-size: 1.4rem; }
-	.card { padding: 1rem 1.25rem 1.5rem; display: grid; gap: 0.4rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
+	.close { position: absolute; top: max(0.75rem, env(safe-area-inset-top, 0px)); right: 0.75rem; z-index: 2; }
+	.card { padding: 1.3rem 1.5rem max(1.5rem, env(safe-area-inset-bottom)); display: grid; gap: 0.4rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
 	h2 { margin: 0; font-size: 1.25rem; }
 	p { margin: 0; opacity: 0.9; }
 	.note { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; }
 	label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
 	.row { display: flex; gap: 0.5rem; align-items: center; }
-	input, textarea, select { font: inherit; padding: 0.4rem; border-radius: 0.4rem; border: 1px solid #b8a68a; background: #fbf4e4; color: #3a2a20; }
-	button { font: inherit; padding: 0.5rem 1rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; }
-	button.ghost { background: transparent; border: 1px solid #b8a68a; color: inherit; justify-self: start; }
-	.err { color: #ffb4a0; }
+	input, textarea, select { padding: 0.45rem; }
+	.edit { justify-self: start; }
+	.err { color: #8a2f16; }
 </style>

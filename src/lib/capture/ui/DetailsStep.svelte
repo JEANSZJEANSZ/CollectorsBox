@@ -64,21 +64,21 @@
 
 <style>
 	.scroll { flex: 1; min-height: 0; overflow: auto; padding: 1.1rem 1rem 2rem; display: flex; }
-	.sheet { margin: auto; width: min(100%, 24rem); box-sizing: border-box; display: grid; gap: 1rem; padding: 1.7rem 1.35rem 1.4rem; border-radius: 0.9rem; background: linear-gradient(var(--band), var(--band)) top / 100% 0.5rem no-repeat, var(--paper); color: var(--ink); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); }
-	h2 { margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+	.sheet { margin: auto; width: min(100%, 24rem); box-sizing: border-box; display: grid; gap: 1rem; padding: 1.7rem 1.35rem 1.4rem; border-radius: 0.3rem; background: linear-gradient(var(--band), var(--band)) top / 100% 0.5rem no-repeat, var(--paper); color: var(--ink); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); }
+	h2 { margin: 0; font-size: 1.35rem; font-weight: 700; }
 	.field { display: grid; gap: 0.35rem; font-weight: 700; font-size: 0.88rem; color: var(--soft); }
 	input:not([type='radio']):not([type='checkbox']),
-	textarea { font: inherit; font-weight: 500; font-size: 1rem; color: var(--ink); min-height: 2.75rem; box-sizing: border-box; width: 100%; padding: 0.55rem 0.8rem; border: 1.5px solid #dccfb4; border-radius: 0.7rem; background: #fffaf0; }
+	textarea { min-height: 2.75rem; box-sizing: border-box; width: 100%; padding: 0.55rem 0.8rem; background: #fffaf0; }
 	input[type='date'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; }
 	input[type='date']::-webkit-date-and-time-value { text-align: left; }
 	textarea { resize: vertical; }
-	input::placeholder, textarea::placeholder { color: #a8957f; }
+	input::placeholder, textarea::placeholder { color: #7d664c; }
 	fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 	legend { padding: 0; margin-bottom: 0.4rem; font-weight: 700; font-size: 0.88rem; color: var(--soft); }
 	.chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 	.chip { position: relative; display: inline-flex; }
 	.chip input, .private input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; inset: 0; cursor: pointer; }
-	.chip span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; border: 1.5px solid #dccfb4; background: #fffaf0; color: var(--soft); font-weight: 600; text-transform: capitalize; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
+	.chip span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.3rem; border: 1.5px solid #cdb384; background: #fffaf0; color: var(--soft); font-weight: 600; text-transform: capitalize; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; }
 	.chip input:checked + span { background: var(--dark); border-color: var(--dark); color: var(--paper); }
 	.chip input:focus-visible + span, .private input:focus-visible ~ .track { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.private { position: relative; display: flex; align-items: center; gap: 0.8rem; min-height: 2.75rem; padding: 0.4rem 0; }

@@ -134,7 +134,7 @@
 {/if}
 
 <style>
-	.err { position: fixed; left: 1rem; right: 1rem; bottom: calc(6.5rem + env(safe-area-inset-bottom)); z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem; background: #f7e3d6; color: #8a3a22; border: 1.5px solid #d96b4a; padding: 0.75rem 0.5rem 0.75rem 1rem; border-radius: 0.8rem; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
+	.err { position: fixed; left: 1rem; right: 1rem; bottom: calc(6.5rem + env(safe-area-inset-bottom)); z-index: 60; margin: 0 auto; max-width: 22rem; box-sizing: border-box; display: flex; align-items: center; gap: 0.5rem; background: #f7e3d6; color: #8a3a22; border: 1.5px solid var(--thread); padding: 0.75rem 0.5rem 0.75rem 1rem; border-radius: 0.3rem; font-size: 0.92rem; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
 	.err span { flex: 1; text-align: left; }
 	.err-x { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 </style>

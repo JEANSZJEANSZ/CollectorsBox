@@ -1,0 +1,118 @@
+/*
+ * The look of everything that lies over the room: linen patches, paper slips and kraft luggage tags,
+ * labelled by hand. Buttons and titles are handwritten; longer text and typed text stay plain.
+ * The cloth pictures come from art/ui/cloth.py.
+ */
+@font-face {
+	font-family: 'Playpen Sans';
+	src: url('./playpen-sans-latin.woff2') format('woff2');
+	font-weight: 400 700;
+	font-display: swap;
+}
+
+:root {
+	--hand: 'Playpen Sans', ui-rounded, 'Segoe UI', system-ui, sans-serif;
+	--plain: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	--ink: #3f2816;
+	--soft: #60452f;
+	--thread: #a3552f;
+	--slip: #f4ead2;
+	--linen: #e9d6b8 url('./linen.webp') 0 0 / 128px;
+	--kraft: #d0a36c url('./kraft.webp') 0 0 / 128px;
+	--lift: 0 1px 1px rgba(50, 26, 10, 0.3), 0 4px 8px rgba(50, 26, 10, 0.32);
+}
+
+html { font-family: var(--plain); color: var(--ink); }
+:where(h1, h2, button, label, legend) { font-family: var(--hand); }
+:where(button) { font-size: inherit; color: inherit; cursor: pointer; }
+:where(input, textarea, select) { font: 1rem var(--plain); color: var(--ink); background: var(--slip); border: 1.5px solid #b99a6e; border-radius: 0.3rem; accent-color: var(--thread); }
+
+/* ---- stitched linen: small square buttons, and the strip with the year or a name */
+.patch,
+.strip {
+	position: relative;
+	box-sizing: border-box;
+	border: 0;
+	border-radius: 0.45rem;
+	background: var(--linen);
+	color: var(--ink);
+	box-shadow: var(--lift);
+	text-decoration: none;
+}
+.patch { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; transform: rotate(-1.4deg); }
+.patch + .patch { transform: rotate(1.6deg); }
+.strip { margin: 0; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.9rem; font: 700 1.05rem var(--hand); }
+.patch::after,
+.strip::after {
+	content: '';
+	position: absolute;
+	inset: 3px;
+	border: 1.5px dashed var(--thread);
+	border-radius: 0.3rem;
+	opacity: 0.8;
+	pointer-events: none;
+}
+@media (max-width: 374px) {
+	.patch { width: 2.5rem; height: 2.5rem; }
+	.strip { min-height: 2.5rem; }
+}
+
+/* ---- kraft and paper buttons */
+.btn {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	min-height: 2.75rem;
+	padding: 0 1.15rem;
+	border: 0;
+	border-radius: 0.3rem;
+	background: var(--kraft);
+	color: var(--ink);
+	font-family: var(--hand);
+	font-weight: 700;
+	white-space: nowrap;
+	text-decoration: none;
+	box-shadow: var(--lift);
+}
+.btn.plain { background: var(--slip); font-weight: 600; }
+
+/* ---- the luggage tag: the one main action on a screen */
+.tag {
+	position: relative;
+	isolation: isolate;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	min-height: 3.5rem;
+	padding: 0 1.4rem 0 2.9rem;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font-family: var(--hand);
+	font-weight: 700;
+	font-size: 1.08rem;
+	white-space: nowrap;
+	text-decoration: none;
+	filter: drop-shadow(0 1px 1px rgba(50, 26, 10, 0.3)) drop-shadow(0 4px 5px rgba(50, 26, 10, 0.32));
+	transform: rotate(-1deg);
+}
+.tag::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--kraft); clip-path: polygon(1.2rem 0, 100% 0, 100% 100%, 1.2rem 100%, 0 70%, 0 30%); }
+.tag::after { content: ''; position: absolute; left: -1.6rem; top: 50%; width: 4rem; height: 3rem; margin-top: -1.5rem; background: url('./string.svg') center / contain no-repeat; pointer-events: none; }
+
+:is(.btn, .tag, .patch):active:not(:disabled) { translate: 0 1.5px; }
+:is(.btn, .tag, .patch):disabled { opacity: 0.55; cursor: default; }
+:is(.btn, .tag, .patch):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* ---- a torn-off slip of paper for a short message */
+.slip { margin: 0; padding: 0.45rem 1.05rem; border-radius: 0.15rem; background: var(--slip); color: var(--ink); font-family: var(--hand); font-weight: 600; box-shadow: var(--lift); }
+
+/* ---- a hemmed linen sheet for panels; the stitching is an outline so it stays put while the sheet scrolls */
+.hem { background: var(--linen); color: var(--ink); border-radius: 0.8rem 0.8rem 0 0; outline: 1.5px dashed var(--thread); outline-offset: -8px; box-shadow: 0 -5px 20px rgba(50, 26, 10, 0.32); }
+.hem.whole { border-radius: 0.8rem; }
+
+.cloth-page { background: var(--linen); color: var(--ink); }
+
+.toast { position: fixed; left: 1rem; right: 1rem; bottom: 5.75rem; z-index: 70; width: fit-content; max-width: 26rem; box-sizing: border-box; margin: 0 auto; padding: 0.7rem 1.1rem; display: flex; gap: 0.75rem; justify-content: center; align-items: center; text-align: center; }

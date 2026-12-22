@@ -82,15 +82,15 @@
 	{#if state !== 'ready'}
 		<div class="veil" style:background={BACKDROPS[decor.backdrop].day} out:fade={{ duration: 500 }}>
 			{#if state === 'loading'}
-				<p>Setting up the room…</p>
+				<p class="slip">Setting up the room…</p>
 			{:else}
-				<p role="alert">The room couldn't load.</p>
-				<button onclick={() => location.reload()}>Try again</button>
+				<p class="slip" role="alert">The room couldn't load.</p>
+				<button class="btn" onclick={() => location.reload()}>Try again</button>
 			{/if}
 		</div>
 	{:else if view === 'room' && cover === 0}
 		<button class="enter" data-look onpointerdown={(e) => (from = { x: e.clientX, y: e.clientY })} onclick={enter}>
-			<span>Tap to sit at the desk</span>
+			<span class="slip">Tap to sit at the desk</span>
 		</button>
 	{/if}
 	<!-- Accessible list of boxes: the same action as tapping a box on the shelf. -->
@@ -114,11 +114,9 @@
 		inset: 0;
 		touch-action: none;
 	}
-	.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; color: #3a2a20; }
-	.veil p { margin: 0; padding: 0.6rem 1.1rem; border-radius: 999px; background: rgba(251, 244, 228, 0.92); }
-	.veil button { font: inherit; font-weight: 700; min-height: 2.75rem; padding: 0 1.3rem; border: 0; border-radius: 999px; background: #b94f30; color: #fff; }
-	.enter { position: absolute; inset: 0; border: 0; padding: 0; background: none; color: #3a2a20; font: inherit; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
-	.enter span { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.2rem); transform: translateX(-50%); white-space: nowrap; padding: 0.45rem 1rem; border-radius: 999px; background: rgba(251, 244, 228, 0.92); font-size: 0.9rem; }
+	.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; }
+	.enter { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+	.enter span { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.6rem); transform: translateX(-50%) rotate(-1deg); white-space: nowrap; font-size: 0.95rem; }
 	.enter:focus-visible { outline: 3px solid #3a2a20; outline-offset: -6px; }
 	.boxes,
 	.sr {

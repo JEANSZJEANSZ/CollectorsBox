@@ -17,8 +17,8 @@
 
 <style>
 	.back { align-items: center; justify-content: center; padding: 1.5rem; }
-	.card { position: relative; width: min(100%, 21rem); box-sizing: border-box; padding: 2.1rem 1.6rem 1.5rem; border-radius: 0.9rem; background: linear-gradient(var(--band), var(--band)) top / 100% 0.5rem no-repeat, var(--paper); color: var(--ink); text-align: center; transform: rotate(-1deg); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); overflow: hidden; }
-	h2 { margin: 0 0 0.6rem; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+	.card { position: relative; width: min(100%, 21rem); box-sizing: border-box; padding: 2.1rem 1.6rem 1.5rem; border-radius: 0.3rem; background: linear-gradient(var(--band), var(--band)) top / 100% 0.5rem no-repeat, var(--paper); color: var(--ink); text-align: center; transform: rotate(-1deg); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); overflow: hidden; }
+	h2 { margin: 0 0 0.6rem; font-size: 1.5rem; font-weight: 700; }
 	p { margin: 0 0 1.4rem; line-height: 1.5; color: var(--soft); }
 	.actions { display: grid; gap: 0.4rem; }
 </style>

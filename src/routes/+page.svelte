@@ -158,7 +158,7 @@
 <svelte:head><title>Collector's Box</title></svelte:head>
 
 {#await scenePromise}
-	<div class="loading"><p>Setting up your desk…</p></div>
+	<div class="loading cloth-page"><p class="slip">Setting up your desk…</p></div>
 {:then { default: Scene }}
 	<Scene
 		{store}
@@ -174,15 +174,15 @@
 		ontoast={(m: string) => say(m)}
 	/>
 {:catch}
-	<div class="loading"><p>The desk couldn't load. Refresh to try again.</p></div>
+	<div class="loading cloth-page"><p class="slip">The desk couldn't load. Refresh to try again.</p></div>
 {/await}
 
 <header class="top">
 	{#if !store.readOnly}
 		<div class="side start">
-			<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash"><Icon name="trash" /></button>
+			<button class="patch" onclick={() => (trashOpen = true)} aria-label="Open trash"><Icon name="trash" /></button>
 			{#if view === 'desk'}
-				<button class="round" onclick={() => (view = 'room')} aria-label="See the whole room"><Icon name="home" /></button>
+				<button class="patch" onclick={() => (view = 'room')} aria-label="See the whole room"><Icon name="home" /></button>
 			{/if}
 		</div>
 	{:else}
@@ -191,15 +191,15 @@
 	<YearSwitcher {store} />
 	<div class="side">
 		{#if !store.readOnly}
-			<button class="round" onclick={decorate} aria-label="Decorate"><Icon name="brush" /></button>
+			<button class="patch" onclick={decorate} aria-label="Decorate"><Icon name="brush" /></button>
 		{/if}
-		<a class="round" href="/friends" aria-label="Friends"><Icon name="users" /></a>
+		<a class="patch" href="/friends" aria-label="Friends"><Icon name="users" /></a>
 	</div>
 </header>
 
 {#if rejected.length > 0 && !decorating}
 	<button
-		class="issues"
+		class="btn plain issues"
 		onclick={() => {
 			toast = null; // it would cover the sheet
 			issuesOpen = true;
@@ -213,17 +213,17 @@
 	<div class="bottom" class:full={store.openMonth !== null && store.deskCount > 0}>
 		{#if store.openMonth}
 			<button
-				class="pill"
+				class="btn plain"
 				onclick={() => {
 					store.putBack(store.openMonth!);
 					saver.schedule();
 				}}>Put back</button
 			>
 		{/if}
-		<button class="snap" onclick={() => (capturing = true)}><Icon name="camera" size={22} /> Snap something</button>
+		<button class="tag" onclick={() => (capturing = true)}><Icon name="camera" size={22} /> Snap something</button>
 		{#if store.deskCount > 0}
 			<button
-				class="pill"
+				class="btn plain"
 				onclick={() => {
 					store.tidyUp();
 					saver.schedule();
@@ -247,38 +247,35 @@
 {/if}
 {#if capturing}<CaptureFlow onsaved={saved} onclose={() => (capturing = false)} />{/if}
 {#if toast}
-	<p class="toast" role="status">
+	<p class="slip toast" role="status">
 		{toast.message}
-		{#if toast.undo}<button onclick={toast.undo}>Undo</button>{/if}
+		{#if toast.undo}<button class="btn undo" onclick={toast.undo}>Undo</button>{/if}
 	</p>
 {/if}
 
 <style>
-	.loading { position: fixed; inset: 0; display: grid; place-items: center; background: #efe0c8; color: #3a2a20; }
+	.loading { position: fixed; inset: 0; display: grid; place-items: center; }
 	.top { position: fixed; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; align-items: center; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0; z-index: 10; pointer-events: none; }
 	.top > * { pointer-events: auto; }
 	.side { display: flex; gap: 0.5rem; justify-self: end; }
 	.start { justify-self: start; }
-	.spacer { width: 2.5rem; }
-	.issues { position: fixed; top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.1rem); left: 50%; transform: translateX(-50%); z-index: 10; font: inherit; font-size: 0.9rem; white-space: nowrap; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; border: 0; background: rgba(251, 244, 228, 0.95); color: #3a2a20; }
-	.round { border: 0; color: #3a2a20; font: inherit; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); text-decoration: none; }
-	.bottom { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; padding: 0 0.75rem; z-index: 10; pointer-events: none; }
+	.spacer { width: 2.75rem; }
+	.issues { position: fixed; top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem); left: 50%; translate: -50% 0; z-index: 10; font-size: 0.9rem; min-height: 2.5rem; }
+	.bottom { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; padding: 0 0.75rem; z-index: 10; pointer-events: none; }
 	.bottom > * { pointer-events: auto; }
-	.snap { display: inline-flex; align-items: center; gap: 0.5rem; font: inherit; font-weight: 700; padding: 0.85rem 1.5rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; box-shadow: 0 6px 18px rgba(80, 40, 20, 0.35); }
-	.pill { font: inherit; padding: 0.6rem 1rem; border-radius: 999px; border: 0; background: rgba(251, 244, 228, 0.95); color: #3a2a20; }
-	.snap, .pill { white-space: nowrap; }
-	/* All three buttons on one line on a phone. */
+	.undo { min-height: 2.25rem; padding: 0 0.8rem; box-shadow: none; }
+	/* All three buttons on one line on a phone; the string would lie across Put back, so only the eyelet stays. */
 	@media (max-width: 430px) {
 		.full { gap: 0.4rem; }
-		.full .snap { gap: 0.4rem; padding: 0.85rem 0.9rem; }
-		.full .pill { padding: 0.65rem 0.7rem; font-size: 0.9rem; }
+		.full .tag::after { left: 0.75rem; width: 0.95rem; height: 0.95rem; margin-top: -0.48rem; box-sizing: border-box; border: 3px solid #f0dfb9; border-radius: 50%; background: #6b4526; }
+		.full .tag { min-height: 3.1rem; padding: 0 0.8rem 0 2.2rem; font-size: 0.98rem; transform: none; }
+		.full .tag :global(svg) { display: none; }
+		.full .plain { padding: 0 0.7rem; font-size: 0.9rem; }
 	}
 	@media (max-width: 384px) {
-		.full { gap: 0.35rem; }
-		.full .snap { padding: 0.8rem 0.85rem; font-size: 0.95rem; }
-		.full .snap :global(svg) { display: none; }
-		.full .pill { padding: 0.6rem 0.6rem; font-size: 0.85rem; }
+		.full { gap: 0.3rem; }
+		.full .tag::after { left: 0.55rem; }
+		.full .tag { padding: 0 0.55rem 0 1.75rem; font-size: 0.85rem; }
+		.full .plain { padding: 0 0.45rem; font-size: 0.8rem; }
 	}
-	.toast { position: fixed; left: 1rem; right: 1rem; bottom: 5.5rem; margin: 0 auto; max-width: 26rem; background: #2c211a; color: #f3ead8; padding: 0.7rem 1rem; border-radius: 0.75rem; text-align: center; z-index: 70; display: flex; gap: 0.75rem; justify-content: center; align-items: center; }
-	.toast button { font: inherit; background: none; border: 1px solid #f3ead8; color: inherit; border-radius: 999px; padding: 0.2rem 0.7rem; }
 </style>

@@ -35,7 +35,7 @@
 <style>
 	:global(html, body) {
 		margin: 0;
-		background: #efe0c8;
+		background: var(--linen);
 	}
 	main {
 		min-height: 100dvh;
@@ -43,25 +43,19 @@
 		display: grid;
 		place-items: center;
 		padding: max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem)) 1.25rem 2rem;
-		color: #3a2a20;
-		background:
-			radial-gradient(120% 70% at 50% 0%, #f6ead6 0%, transparent 60%),
-			repeating-linear-gradient(92deg, rgba(120, 84, 52, 0.035) 0 2px, transparent 2px 9px),
-			#efe0c8;
 	}
 	h1 {
 		margin: 0 0 0.8rem;
-		font-size: clamp(1.8rem, 8vw, 2.2rem);
-		line-height: 1.05;
-		font-weight: 800;
-		letter-spacing: -0.02em;
+		font-size: clamp(1.55rem, 7vw, 1.9rem);
+		line-height: 1.2;
+		font-weight: 700;
 		max-width: 16ch;
 	}
 	.lede {
 		margin: 0;
 		max-width: 19rem;
 		line-height: 1.5;
-		color: #5b4636;
+		color: var(--soft);
 	}
 	button,
 	.button {
@@ -73,10 +67,11 @@
 		min-height: 3.1rem;
 		padding: 0 1.25rem;
 		border: 0;
-		border-radius: 999px;
-		background: #3b2a20;
-		color: #fbf4e4;
-		font: inherit;
+		border-radius: 0.3rem;
+		background: var(--kraft);
+		color: var(--ink);
+		box-shadow: var(--lift);
+		font-family: var(--hand);
 		font-weight: 700;
 		text-decoration: none;
 		cursor: pointer;
@@ -84,14 +79,14 @@
 	button:focus-visible,
 	.button:focus-visible,
 	.quiet:focus-visible {
-		outline: 3px solid #d96b4a;
+		outline: 3px solid var(--ink);
 		outline-offset: 3px;
 	}
 	.quiet {
 		display: block;
 		margin-top: 0.8rem;
 		text-align: center;
-		color: #7a6553;
+		color: var(--soft);
 		font-size: 0.9rem;
 	}
 	.error {

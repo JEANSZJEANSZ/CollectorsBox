@@ -1,12 +1,10 @@
 /* Shared look for the capture flow. Global on purpose: the steps are small and always render together. */
 .cap {
-	--ink: #3a2a20;
-	--soft: #5b4636;
-	--faint: #7a6553;
-	--paper: #fbf4e4;
-	--dark: #3b2a20;
-	--accent: #d96b4a;
-	--band: #f0c987;
+	--faint: #75593f;
+	--paper: #f4ead2;
+	--dark: #5a3a22;
+	--accent: #c96f42;
+	--band: #d0a36c;
 	position: fixed;
 	inset: 0;
 	z-index: 50;
@@ -23,7 +21,8 @@
 	margin: 0;
 	padding: 0.9rem 1.25rem 0.6rem;
 	text-align: center;
-	font-size: 0.98rem;
+	font-family: var(--hand);
+	font-size: 0.95rem;
 	line-height: 1.4;
 	color: #eadcc1;
 }
@@ -39,27 +38,19 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
-	padding: 0.85rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
-	background: var(--paper);
-	border-radius: 1.25rem 1.25rem 0 0;
-	box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25);
+	padding: 1.05rem 1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+	background: var(--linen);
+	color: var(--ink);
+	box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
 	position: relative;
 }
-.cap-bar::before {
-	content: '';
-	position: absolute;
-	left: 0;
-	right: 0;
-	top: 0;
-	height: 0.3rem;
-	border-radius: 1.25rem 1.25rem 0 0;
-	background: var(--band);
-}
+/* a hem along the top edge */
+.cap-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; border-top: 1.5px dashed var(--thread); }
 .cap-bar > * { min-width: 0; }
 .cap-btn {
-	font: inherit;
+	font-family: var(--hand);
 	font-weight: 700;
-	font-size: 0.98rem;
+	font-size: 0.95rem;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -68,19 +59,18 @@
 	min-height: 2.75rem;
 	padding: 0 1.1rem;
 	border: 0;
-	border-radius: 999px;
-	background: var(--dark);
-	color: var(--paper);
+	border-radius: 0.3rem;
+	background: var(--kraft);
+	color: var(--ink);
+	box-shadow: var(--lift);
 	cursor: pointer;
-	transition: transform 120ms ease, background-color 120ms ease, opacity 120ms ease;
+	transition: transform 120ms ease, opacity 120ms ease;
 }
-.cap-btn:hover { background: #2c1f17; }
-.cap-btn:active { transform: translateY(1px); }
+.cap-btn:active { transform: translateY(1.5px); }
 .cap-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.cap-btn.quiet { background: transparent; color: var(--soft); padding: 0 0.6rem; }
-.cap-btn.quiet:hover { background: rgba(58, 42, 32, 0.08); }
-.cap-btn.light { background: rgba(251, 244, 228, 0.12); color: #f3e6cf; }
-.cap-btn.light:hover { background: rgba(251, 244, 228, 0.2); }
+.cap-btn.quiet { background: none; box-shadow: none; padding: 0 0.6rem; }
+.cap-btn.quiet:hover { background: rgba(63, 40, 22, 0.08); }
+.cap-btn.light { background: var(--linen); }
 .cap button:focus-visible,
 .cap input:focus-visible,
 .cap textarea:focus-visible {

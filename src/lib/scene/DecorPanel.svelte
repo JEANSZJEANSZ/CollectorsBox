@@ -113,11 +113,11 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && cancel()} />
 
-<div class="panel" role="dialog" aria-label="Decorate your desk" tabindex="-1" bind:this={panel} bind:offsetHeight={height}>
+<div class="panel hem" role="dialog" aria-label="Decorate your desk" tabindex="-1" bind:this={panel} bind:offsetHeight={height}>
 	<header>
 		<button class="x" onclick={cancel} disabled={busy} aria-label="Close without saving"><Icon name="close" /></button>
 		<h2>Make it your own</h2>
-		<button class="done" onclick={done} disabled={busy}>{busy ? 'Saving…' : 'Done'}</button>
+		<button class="btn done" onclick={done} disabled={busy}>{busy ? 'Saving…' : 'Done'}</button>
 	</header>
 	{#if failed}<p class="error" role="alert">Couldn't save your desk. Try again in a moment.</p>{/if}
 
@@ -151,7 +151,7 @@
 				{#each OPTIONS[part] as o (part + o.id)}
 					<label class="option">
 						<input type="radio" name="decor-{part}" value={o.id} checked={decor[part] === o.id} disabled={busy} onchange={() => choose(part, o.id)} />
-						<span class="swatch" class:empty={!o.look} style:background={o.look || null}></span>
+						<span class="cut"><span class="swatch" class:empty={!o.look} style:background={o.look || null}></span></span>
 						<span class="name">{o.label}</span>
 					</label>
 				{/each}
@@ -161,30 +161,32 @@
 </div>
 
 <style>
-	.panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; box-sizing: border-box; max-width: 32rem; max-height: 45vh; max-height: 45dvh; margin: 0 auto; padding: 0.5rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.5rem; background: #fbf4e4; color: #3a2a20; border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -6px 24px rgba(80, 40, 20, 0.25); }
-	.panel:focus { outline: none; }
+	.panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; box-sizing: border-box; max-width: 32rem; max-height: 45vh; max-height: 45dvh; margin: 0 auto; padding: 0.8rem 1rem max(1rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.5rem; }
 	header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-	h2 { margin: 0; font-size: 1rem; white-space: nowrap; }
-	button { font: inherit; color: inherit; border: 0; background: none; min-height: 2.75rem; cursor: pointer; }
+	h2 { margin: 0; font-size: 1.08rem; white-space: nowrap; }
+	.x, .tabs button { border: 0; background: none; min-height: 2.75rem; }
 	button:disabled { opacity: 0.6; }
 	.x { width: 3rem; display: grid; place-items: center start; padding-left: 0.4rem; }
-	.done { min-width: 4.5rem; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; background: #b94f30; color: #fff; font-weight: 700; }
-	.error { margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.6rem; background: #f6d9cb; font-size: 0.9rem; }
-	.tabs { display: flex; overflow-x: auto; flex: none; border-bottom: 1px solid rgba(58, 42, 32, 0.15); }
-	.tabs button { flex: 1 0 auto; padding: 0 0.4rem; font-size: 0.9rem; border-bottom: 3px solid transparent; }
-	.tabs [aria-selected='true'] { font-weight: 700; border-bottom-color: #b94f30; }
+	.done { min-width: 4.5rem; transform: rotate(1.2deg); }
+	.error { margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.2rem; background: #f6d9cb; font-size: 0.9rem; }
+	.tabs { display: flex; overflow-x: auto; flex: none; border-bottom: 1.5px dashed rgba(163, 85, 47, 0.45); }
+	.tabs button { flex: 1 0 auto; padding: 0 0.3rem; font-size: 0.88rem; border-bottom: 3px solid transparent; }
+	.tabs [aria-selected='true'] { font-weight: 700; border-bottom-color: var(--thread); }
 	.options { overflow-y: auto; min-height: 5.5rem; }
 	.grid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 0.25rem; padding: 0.25rem 0; }
-	.option { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.3rem 0.1rem; min-height: 2.75rem; border-radius: 0.75rem; cursor: pointer; text-align: center; }
-	.option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-	.swatch { width: 2.6rem; height: 2.6rem; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(58, 42, 32, 0.3); }
-	.swatch.empty { border: 2px dashed rgba(58, 42, 32, 0.45); }
+	.option { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.3rem 0.1rem; min-height: 2.75rem; border-radius: 0.2rem; cursor: pointer; text-align: center; }
+	.option input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+	/* Fabric samples with pinked edges; the shadow is on the wrapper because clipping would cut it off. */
+	.cut { filter: drop-shadow(0 0 0.7px rgba(50, 26, 10, 0.7)) drop-shadow(0 2px 2px rgba(50, 26, 10, 0.3)); }
+	.swatch { display: block; width: 2.7rem; height: 2.7rem; box-sizing: border-box; clip-path: polygon(0% 5%, 5% 0%, 10% 5%, 15% 0%, 20% 5%, 25% 0%, 30% 5%, 35% 0%, 40% 5%, 45% 0%, 50% 5%, 55% 0%, 60% 5%, 65% 0%, 70% 5%, 75% 0%, 80% 5%, 85% 0%, 90% 5%, 95% 0%, 100% 5%, 95% 5%, 100% 10%, 95% 15%, 100% 20%, 95% 25%, 100% 30%, 95% 35%, 100% 40%, 95% 45%, 100% 50%, 95% 55%, 100% 60%, 95% 65%, 100% 70%, 95% 75%, 100% 80%, 95% 85%, 100% 90%, 95% 95%, 100% 100%, 95% 95%, 90% 100%, 85% 95%, 80% 100%, 75% 95%, 70% 100%, 65% 95%, 60% 100%, 55% 95%, 50% 100%, 45% 95%, 40% 100%, 35% 95%, 30% 100%, 25% 95%, 20% 100%, 15% 95%, 10% 100%, 5% 95%, 0% 100%, 5% 95%, 0% 90%, 5% 85%, 0% 80%, 5% 75%, 0% 70%, 5% 65%, 0% 60%, 5% 55%, 0% 50%, 5% 45%, 0% 40%, 5% 35%, 0% 30%, 5% 25%, 0% 20%, 5% 15%, 0% 10%, 5% 5%); }
+	.swatch.empty { clip-path: none; border: 2px dashed rgba(63, 40, 22, 0.5); border-radius: 0.2rem; }
 	.name { font-size: 0.8rem; line-height: 1.15; }
-	.option input:checked ~ .swatch { box-shadow: 0 0 0 3px #fbf4e4, 0 0 0 6px #b94f30; }
+	.option:has(input:checked) { background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.35); }
+	.option:has(input:checked) .cut { transform: rotate(-4deg) scale(1.06); }
 	.option input:checked ~ .name { font-weight: 700; }
 	.grid.extras { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.4rem; }
-	.extra { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 0.7rem; border-radius: 0.75rem; background: rgba(58, 42, 32, 0.07); font-size: 0.9rem; cursor: pointer; }
-	.extra:has(input:checked) { background: #f3dcc6; }
-	.extra input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: #b94f30; }
-	button:focus-visible, .option:has(input:focus-visible), .extra:has(input:focus-visible) { outline: 3px solid #3a2a20; outline-offset: -2px; }
+	.extra { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 0.7rem; border-radius: 0.2rem; background: rgba(244, 234, 210, 0.45); font-size: 0.9rem; cursor: pointer; }
+	.extra:has(input:checked) { background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.35); }
+	.extra input { width: 1.2rem; height: 1.2rem; margin: 0; }
+	.x:focus-visible, .tabs button:focus-visible, .option:has(input:focus-visible), .extra:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: -2px; }
 </style>

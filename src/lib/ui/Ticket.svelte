@@ -19,7 +19,7 @@
 <style>
 	.ticket {
 		--paper: #fbf4e4;
-		--band: #f0c987;
+		--band: #d0a36c;
 		--notch: 0.9rem;
 		position: relative;
 		width: min(100%, 22.5rem);
@@ -34,7 +34,7 @@
 	}
 	.body {
 		padding: 2.25rem 1.75rem 1.75rem;
-		border-radius: 0.9rem 0.9rem 0 0;
+		border-radius: 0.35rem 0.35rem 0 0;
 		/* a thin printed band along the top edge, like a real ticket */
 		background:
 			linear-gradient(var(--band), var(--band)) top / 100% 0.55rem no-repeat,
@@ -43,7 +43,7 @@
 	}
 	.stub {
 		padding: 1.4rem 1.75rem 1.6rem;
-		border-radius: 0 0 0.9rem 0.9rem;
+		border-radius: 0 0 0.35rem 0.35rem;
 	}
 	/* Perforation: round notches cut from both edges with a dotted line between them. */
 	.tear {
@@ -70,9 +70,8 @@
 		padding: 0.25rem 0.6rem;
 		border: 2px solid currentColor;
 		border-radius: 0.4rem;
-		color: rgba(217, 107, 74, 0.72);
-		font-weight: 800;
-		font-size: 0.85rem;
+		color: rgba(163, 85, 47, 0.8);
+		font: 700 0.85rem var(--hand);
 		transform: rotate(8deg);
 		pointer-events: none;
 	}

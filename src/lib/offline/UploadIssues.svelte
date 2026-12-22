@@ -82,7 +82,7 @@
 </script>
 
 <div class="overlay" role="dialog" aria-label="Keepsakes that didn't upload">
-	<div class="sheet">
+	<div class="sheet hem">
 		<header><h2>Didn't upload</h2><button class="x" onclick={onclose} aria-label="Close"><Icon name="close" /></button></header>
 		{#if items.length === 0}
 			<p>Nothing left to sort out here.</p>
@@ -94,14 +94,14 @@
 						{#if confirming === e.meta.id}
 							<span class="text">Discard <span class="name">{name(e)}</span> for good? This is the only copy.</span>
 							<div class="actions">
-								<button class="ghost" onclick={() => (confirming = null)} disabled={busy !== null}>Keep it</button>
-								<button onclick={() => discard(e)} disabled={busy !== null}>Discard</button>
+								<button class="btn plain" onclick={() => (confirming = null)} disabled={busy !== null}>Keep it</button>
+								<button class="btn" onclick={() => discard(e)} disabled={busy !== null}>Discard</button>
 							</div>
 						{:else}
 							<span class="text name">{name(e)}</span>
 							<div class="actions">
-								<button class="ghost" onclick={() => (confirming = e.meta.id)} disabled={busy !== null}>Discard</button>
-								<button onclick={() => retry(e)} disabled={busy !== null}>{busy === e.meta.id ? 'Trying…' : 'Try again'}</button>
+								<button class="btn plain" onclick={() => (confirming = e.meta.id)} disabled={busy !== null}>Discard</button>
+								<button class="btn" onclick={() => retry(e)} disabled={busy !== null}>{busy === e.meta.id ? 'Trying…' : 'Try again'}</button>
 							</div>
 						{/if}
 					</li>
@@ -115,18 +115,15 @@
 
 <style>
 	.overlay { position: fixed; inset: 0; z-index: 55; display: grid; align-items: end; background: rgba(43, 31, 22, 0.55); }
-	.sheet { background: #fbf4e4; color: #3a2a20; border-radius: 1.25rem 1.25rem 0 0; padding: 1rem 1.25rem max(1.5rem, env(safe-area-inset-bottom)); max-height: 70vh; overflow: auto; display: grid; gap: 0.75rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
+	.sheet { padding: 1.2rem 1.5rem max(1.5rem, env(safe-area-inset-bottom)); max-height: 70vh; overflow: auto; display: grid; gap: 0.75rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
 	header { display: flex; justify-content: space-between; align-items: center; }
 	h2, p { margin: 0; }
 	.x { background: none; border: 0; color: inherit; padding: 0.5rem; margin: -0.5rem; display: grid; }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 	li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.5rem 0.75rem; align-items: center; }
-	img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 0.4rem; background: #eee; }
+	img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 0.15rem; background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.4); }
 	.text { min-width: 0; overflow-wrap: anywhere; }
 	.name { font-weight: 700; }
 	.actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; }
-	.actions button { font: inherit; min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; border: 1px solid #d96b4a; background: #d96b4a; color: #fff; }
-	.actions button.ghost { background: transparent; border-color: #b8a68a; color: inherit; }
-	button:disabled { opacity: 0.6; }
-	small { opacity: 0.7; }
+	small { color: var(--soft); }
 </style>

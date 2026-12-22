@@ -27,7 +27,7 @@
 </script>
 
 <div class="overlay" role="dialog" aria-label="Trash">
-	<div class="sheet">
+	<div class="sheet hem">
 		<header><h2>Trash</h2><button class="x" onclick={onclose} aria-label="Close"><Icon name="close" /></button></header>
 		{#if failed}
 			<p>Couldn't open the trash. Try again in a moment.</p>
@@ -41,7 +41,7 @@
 					<li>
 						<img src={item.thumbUrl} alt={item.title ?? item.tag} />
 						<span>{item.title ?? item.itemDate}</span>
-						<button onclick={() => restore(item)}>Restore</button>
+						<button class="btn" onclick={() => restore(item)}>Restore</button>
 					</li>
 				{/each}
 			</ul>
@@ -52,13 +52,12 @@
 
 <style>
 	.overlay { position: fixed; inset: 0; z-index: 55; display: grid; align-items: end; background: rgba(43, 31, 22, 0.55); }
-	.sheet { background: #fbf4e4; color: #3a2a20; border-radius: 1.25rem 1.25rem 0 0; padding: 1rem 1.25rem 1.5rem; max-height: 70vh; overflow: auto; display: grid; gap: 0.75rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
+	.sheet { padding: 1.2rem 1.5rem 1.5rem; max-height: 70vh; overflow: auto; display: grid; gap: 0.75rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
 	header { display: flex; justify-content: space-between; align-items: center; }
 	h2 { margin: 0; }
-	.x { background: none; border: 0; font-size: 1.2rem; }
+	.x { background: none; border: 0; padding: 0.7rem; margin: -0.7rem; display: grid; }
 	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 	li { display: grid; grid-template-columns: 3rem 1fr auto; gap: 0.75rem; align-items: center; }
-	img { width: 3rem; height: 3rem; object-fit: cover; border-radius: 0.4rem; background: #eee; }
-	button:not(.x) { font: inherit; padding: 0.4rem 0.9rem; border-radius: 999px; border: 0; background: #d96b4a; color: #fff; }
-	small { opacity: 0.7; }
+	img { width: 3rem; height: 3rem; object-fit: cover; border-radius: 0.15rem; background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.4); }
+	small { color: var(--soft); }
 </style>
