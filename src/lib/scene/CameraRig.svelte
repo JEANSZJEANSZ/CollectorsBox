@@ -1,16 +1,27 @@
 <script lang="ts">
 	import { T, useTask, useThrelte } from '@threlte/core';
-	import { onMount } from 'svelte';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { onMount, untrack } from 'svelte';
+	import { cubicInOut } from 'svelte/easing';
+	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import * as THREE from 'three';
 	import { useInteraction } from './interaction';
 	import { askForTilt, createTilt, MAX_PITCH, MAX_YAW } from './tilt';
+	import { blendShots, deskShot, roomShot, type View } from './view';
 
-	const { size, canvas } = useThrelte();
+	let { view, cover }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number } = $props();
+	const { size } = useThrelte();
 	const interaction = useInteraction();
-	const FOV = 42;
-	const TARGET = new THREE.Vector3(0, 18, -14);
-	const ELEVATION = THREE.MathUtils.degToRad(48);
+	const TARGET = new THREE.Vector3();
+	/** Room on screen for the buttons at the top and bottom, while the whole studio is shown. */
+	const TOP = 64;
+	const BOTTOM = 124;
+
+	/** 0 = the whole room, 1 = at the desk. */
+	const glide = new Tween(untrack(() => (view === 'desk' ? 1 : 0)), { duration: 1500, easing: cubicInOut });
+	$effect(() => {
+		void glide.set(view === 'desk' ? 1 : 0, prefersReducedMotion.current ? { duration: 0 } : undefined);
+	});
+	let bottom = BOTTOM;
 
 	let cam: THREE.PerspectiveCamera | undefined = $state();
 	let yaw = 0;
@@ -18,14 +29,18 @@
 	let yawTarget = 0;
 	let pitchTarget = 0;
 
+	const looks = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'CANVAS' || 'look' in t.dataset);
+
 	onMount(() => {
 		let drag: { x: number; y: number } | null = null;
 		const ondown = (e: PointerEvent) => {
-			drag = (e.target as HTMLElement)?.tagName === 'CANVAS' ? { x: e.clientX, y: e.clientY } : null;
+			drag = looks(e.target) ? { x: e.clientX, y: e.clientY } : null;
 		};
 		const onmove = (e: PointerEvent) => {
 			if (!drag || interaction.pressed || interaction.drag) return;
-			yawTarget = THREE.MathUtils.clamp(-(e.clientX - drag.x) * 0.0006, -MAX_YAW, MAX_YAW);
+			// The whole room can be turned much further than the desk.
+			const far = view === 'room' ? 5 : 1;
+			yawTarget = THREE.MathUtils.clamp(-(e.clientX - drag.x) * 0.0006 * far, -MAX_YAW * far, MAX_YAW * far);
 			pitchTarget = THREE.MathUtils.clamp((e.clientY - drag.y) * 0.0004, -MAX_PITCH, MAX_PITCH);
 		};
 		const onup = () => {
@@ -41,8 +56,8 @@
 		// Picked up again, probably at another angle.
 		const onvisible = () => tilt.reset();
 		// A tap ends in a click; a drag across the desk doesn't, so this never interrupts one.
-		const ontap = async () => {
-			if (prefersReducedMotion.current) return;
+		const ontap = async (e: MouseEvent) => {
+			if (prefersReducedMotion.current || !looks(e.target)) return;
 			const api = typeof DeviceOrientationEvent === 'undefined' ? undefined : DeviceOrientationEvent;
 			let store: Storage;
 			try {
@@ -62,11 +77,11 @@
 		window.addEventListener('pointercancel', onup);
 		window.addEventListener('deviceorientation', onorient);
 		document.addEventListener('visibilitychange', onvisible);
-		canvas.addEventListener('click', ontap);
+		window.addEventListener('click', ontap);
 		return () => {
 			alive = false;
 			document.removeEventListener('visibilitychange', onvisible);
-			canvas.removeEventListener('click', ontap);
+			window.removeEventListener('click', ontap);
 			window.removeEventListener('pointerdown', ondown);
 			window.removeEventListener('pointermove', onmove);
 			window.removeEventListener('pointerup', onup);
@@ -82,19 +97,27 @@
 		pitch += (pitchTarget - pitch) * k;
 		const { width, height } = size.current;
 		const aspect = width / Math.max(1, height);
-		const tanV = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
-		// Fit the whole desk across and the shelf-to-floor height down.
-		const dist = Math.max(66 / (tanV * aspect), 80 / tanV);
-		const el = ELEVATION + pitch;
+		bottom += (Math.max(cover + 12, BOTTOM) - bottom) * k;
+		const away = 1 - glide.current;
+		const free = Math.max(0.3, (height - TOP - bottom) / height);
+		const shot = blendShots(roomShot(aspect, free), deskShot(aspect), glide.current);
+		const el = shot.elevation + pitch;
+		const az = shot.azimuth + yaw;
+		TARGET.fromArray(shot.target);
 		cam.position.set(
-			TARGET.x + dist * Math.cos(el) * Math.sin(yaw),
-			TARGET.y + dist * Math.sin(el),
-			TARGET.z + dist * Math.cos(el) * Math.cos(yaw)
+			TARGET.x + shot.distance * Math.cos(el) * Math.sin(az),
+			TARGET.y + shot.distance * Math.sin(el),
+			TARGET.z + shot.distance * Math.cos(el) * Math.cos(az)
 		);
 		cam.aspect = aspect;
+		cam.fov = shot.fov;
 		cam.lookAt(TARGET);
+		// Centre the room in the free space between the buttons.
+		const shift = ((bottom - TOP) / 2) * away;
+		if (shift > 0.5) cam.setViewOffset(width, height, 0, shift, width, height);
+		else cam.clearViewOffset();
 		cam.updateProjectionMatrix();
 	});
 </script>
 
-<T.PerspectiveCamera bind:ref={cam} makeDefault fov={FOV} near={5} far={900} position={[0, 150, 150]} />
+<T.PerspectiveCamera bind:ref={cam} makeDefault fov={42} near={20} far={4000} position={[0, 150, 150]} />

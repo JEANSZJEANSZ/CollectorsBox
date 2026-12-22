@@ -1,6 +1,7 @@
 """Builds the studio room and renders a still picture of it.
 
-blender -b --factory-startup -P art/room/build.py -- --out look.png [--samples 128] [--width 1080] [--height 1350] [--view room|desk] [--time day|night]
+blender -b --factory-startup -P art/room/build.py -- --bake --out DIR      (then art/room/pack.py DIR)
+blender -b --factory-startup -P art/room/build.py -- --out look.png [--samples 128] [--width 1080] [--height 1350] [--view room|desk] [--time day|gold|night]
 """
 import math
 import os
@@ -21,7 +22,6 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 from kit import *  # noqa: E402,F403  (after the scene is emptied)
 
 scene = bpy.context.scene
-NIGHT = arg('time', 'day') == 'night'
 
 OAK = mat('oak', '#d9b07c', .5, 'wood', 1, '#b98650', vary=.06)
 FLOORW = mat('floorwood', '#c99a66', .42, 'wood', .8, '#9c6b3e', vary=.17)
@@ -52,6 +52,17 @@ PAPER = mat('paper', '#f8f0dc', .9)
 WAX = mat('wax', '#f7e6c2', .5, emit=.15)
 SHADE = mat('shade', '#f3d9a4', .9, emit=1.1, translucent=.4)
 
+CACTUS = mat('cactus', '#6d9a72', .8, 'leaf', 1, '#4f7d5e')
+CORAL = mat('coral', '#e07a68', .7, 'leaf', 1, '#d0604f')
+BUTTER = mat('butter', '#f0c26a', .7, 'leaf', 1, '#e4ad4c')
+PINK = mat('pink', '#e9a0ae', .7, 'leaf', 1, '#dc8497')
+TEA = mat('tea', '#8a4f2a', .3)
+FUR = mat('fur', '#e8ab68', .95, 'fur', 1, '#c27d3e')
+INK = mat('ink', '#4a2f22', .9)
+NOSE = mat('nose', '#b86a58', .7)
+
+PETAL = leafmesh('petal', 3.4, 1.8, PINK, .2, .2)
+TULIP = leafmesh('tulip', 17, 3.4, LEAF2, .3, .4)
 MONSTERA = leafmesh('monstera', 30, 30, LEAF1, .3, .16, splits=5, heart=True)
 FIG = leafmesh('fig', 22, 15, LEAF3, .22, .2)
 POTHOS = leafmesh('pothos', 8.5, 7.5, LEAF2, .35, .25, heart=True)
@@ -92,7 +103,7 @@ def shell():
                 box((end - x - .5, 4, 12.9), ((x + end) / 2, FLOOR - 2 + R.uniform(-.12, .12), z + 6.7), FLOORW, .35)
             x = end
         z += 13.4
-    box((RIGHT - LEFT + 6, 7, FRONT - BACK - 4), ((LEFT + RIGHT) / 2, FLOOR - 8, (FRONT + BACK) / 2), DARKW, .6)
+    box((RIGHT - LEFT + 6, 7, FRONT - BACK - 4), ((LEFT + RIGHT) / 2, FLOOR - 8, (FRONT + BACK) / 2), DARKW, .6)['covered'] = True
 
     thick = 13
     end = FRONT - 14  # where the left wall is cut open
@@ -117,7 +128,7 @@ def shell():
 
     # bricks showing where the walls are cut
     def brick(size, at):
-        box(size, at, BRICK, .8, (0, R.uniform(-.03, .03), 0))
+        tag(box(size, at, BRICK, .8, (0, R.uniform(-.03, .03), 0)), True)
     y, i = FLOOR, 0
     while y < TOP + 6:
         for k in (0, 1):
@@ -152,7 +163,7 @@ def curtains():
                 t = j / k
                 gather = 1 - .5 * math.exp(-((t - .42) / .16) ** 2)
                 v.append(P(LEFT + 9 + 2.6 * math.sin(u * 44) * (.6 + .4 * t), 152 - t * 214, z0 + way * u * 30 * gather))
-        mesh('curtain', v, grid_faces(n, k), LINEN, True)
+        tag(mesh('curtain', v, grid_faces(n, k), LINEN, True), True)
     tube([(LEFT + 9, 154, -90), (LEFT + 9, 154, 102)], 1.3, DARKW)
 
 
@@ -161,14 +172,15 @@ KNOB = [(0, 0), (.7, 0), (.7, 1), (1.7, 2), (1.2, 3), (0, 3.2)]
 
 def desk():
     box((120, 4, 70), (0, -2, 0), OAK, 1.1)
-    box((110, 11, 62), (0, -9.5, 0), OAK, .6)
+    box((110, 11, 62), (0, -9.5, 0), OAK, .6)['covered'] = True
     for x in (-27, 27):
         box((50, 8.6, 2), (x, -9.4, 31.6), OAK, .7)
         facing(lathe(KNOB, (0, 0, 0), BRASS, 16), (x, -9.4, 32.6))
     for sx in (-1, 1):
         for sz in (-1, 1):
             lathe([(0, 0), (2, 0), (3.6, 50), (3.6, 55), (0, 55)], (sx * 53, FLOOR, sz * 28), OAK, 20)
-    box((74, .5, 42), (5, .25, 9), SAGE, .2)
+    with group('mat'):
+        box((74, .1, 42), (5, .05, 9), SAGE, .04)
 
 
 def shelf():
@@ -177,19 +189,22 @@ def shelf():
     for x in (-59, 59):
         box((2.4, 42, 22), (x, 29, -86), OAK)
     colors = ['#e8b4a0', '#f0c987', '#c6d89a', '#9fcfc0', '#a7c4e8', '#c4b2e6', '#eaa7c0', '#f2b27d', '#d9c36f', '#a9d1a0', '#8fb8d6', '#e48f84']
-    for i, c in enumerate(colors):
+    for i, c in enumerate(colors):  # in the app these are live objects; here they only cast shadows
         x, y = (i % 6 - 2.5) * 18.5, (50.2, 22.2)[i // 6]
         m = mat('box%d' % i, c, .85, 'fabric', .7)
         box((15.6, 10.6, 15.6), (x, y + 5.3, -86), m)
         box((16.8, 2.4, 16.8), (x, y + 11.4, -86), m)
-        box((9.5, 4.6, .3), (x, y + 5, -78), PAPER, .1)
-        facing(lathe([(0, 0), (.8, 0), (.8, .6), (0, .7)], (0, 0, 0), BRASS, 12), (x, y + 8.7, -78.2))
+        if not BAKE:
+            box((9.5, 4.6, .3), (x, y + 5, -78), PAPER, .1)
+            facing(lathe([(0, 0), (.8, 0), (.8, .6), (0, .7)], (0, 0, 0), BRASS, 12), (x, y + 8.7, -78.2))
 
 
 def lamp():
     at = (34, 0, -26)
     lathe([(0, 0), (6.5, 0), (6.8, .8), (5, 2), (6.6, 6), (7, 10), (5, 15), (1.6, 18), (1.2, 22), (0, 22)], at, CREAM)
-    lathe([(11.5, 21), (7, 35), (6.8, 35), (11.2, 21)], at, SHADE)
+    tag(lathe([(11.5 - 4.5 * i / 8, 21 + 14 * i / 8) for i in range(9)], at, SHADE, 80 if BAKE else 40), True)  # open at both ends
+    for r, h in ((11.5, 21), (7, 35)):
+        tag(lathe([(r - .2, h - .5), (r + .35, h - .5), (r + .35, h + .5), (r - .2, h + .5)], at, CREAM, 80 if BAKE else 40), True)
     lathe([(0, 22), (1.6, 23), (2.8, 27), (1.6, 30), (0, 30.6)], at, mat('bulb', '#ffd9a0', .5, emit=14))
 
 
@@ -237,6 +252,39 @@ def rug(at, rx, rz):
     for j in range(110):
         a = j / 110 * math.tau
         tube([ring(1.01, y + .7, a), ring(1.13, y + .4, a + R.uniform(-.03, .03))], .38, IVORY)
+
+
+def cat(at, turn):
+    """Asleep in a ring: soft lumps melted together."""
+    before = set(scene.objects)
+    lumps = [((0, 5.4, -1), (12.5, 6.2, 9.5)), ((-7, 5, 3), (7.6, 5.8, 7.4)), ((9.5, 5.6, 5), (6.2, 5.6, 5.4)), ((9, 4, 9), (3.4, 2.8, 2.6)),
+             ((3, 2.2, 10), (4.5, 2, 2.2)), ((-12, 2.4, 5), (3.4, 2.4, 5)), ((-7, 2.2, 11), (6, 2.1, 2.4)), ((0, 2, 12.4), (4.4, 1.8, 2))]
+    v, f = [], []
+    for (x, y, z), (a, b, c) in lumps:
+        base = len(v)
+        for i in range(13):
+            for j in range(18):
+                p, q = i / 12 * math.pi, j / 18 * math.tau
+                v.append(P(x + a * math.sin(p) * math.cos(q), y + b * math.cos(p), z + c * math.sin(p) * math.sin(q)))
+        f += [(base + i * 18 + j, base + i * 18 + (j + 1) % 18, base + (i + 1) * 18 + (j + 1) % 18, base + (i + 1) * 18 + j) for i in range(12) for j in range(18)]
+    for x, lean in ((6.2, -.8), (12.6, .8)):  # ears
+        base = len(v)
+        v += [P(x - 2.1, 9, 5), P(x + 2.1, 9, 5), P(x, 9, 7), P(x, 9, 3.4), P(x + lean, 14.4, 5)]
+        f += [(base, base + 2, base + 4), (base + 2, base + 1, base + 4), (base + 1, base + 3, base + 4), (base + 3, base, base + 4), (base, base + 3, base + 1, base + 2)]
+    o = tag(mesh('cat', v, f, FUR, True), True)
+    m = o.modifiers.new('r', 'REMESH')
+    m.mode, m.voxel_size, m.use_smooth_shade = 'VOXEL', .0055, True
+    s = o.modifiers.new('s', 'SMOOTH')
+    s.iterations = 5
+    if BAKE:
+        o.modifiers.new('d', 'DECIMATE').ratio = .4
+    for x, lean in ((6.9, .3), (11.6, .3)):  # closed eyes
+        tube([(x - 1.2, 6.6, 10), (x, 6, 10.4), (x + 1.2, 6.6, 10)], .24, INK)
+    tag(lathe([(0, -.5), (.7, 0), (0, .5)], (9.2, 5.2, 11.5), NOSE, 10), True)
+    bpy.context.view_layer.update()
+    place = Matrix.Translation(P(*at)) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(1.12, 4)
+    for o in set(scene.objects) - before:
+        o.matrix_world = place @ o.matrix_world
 
 
 def books(at, spec, turn=0.0):
@@ -291,21 +339,45 @@ def dress():
     snake(pot((-139, sill, 30), 5.5, 9, BLUE, SOIL, 'cyl'), BLADE, 9, .42)
     bush(pot((-139, sill, 56), 6.5, 10, TERRA, SOIL), POTHOS, 28, 15, 12)
     # beam
-    hanging_plant(-92, 92, -52, TERRA, 62)
-    hanging_plant(-46, 112, -52, CREAM, 40)
+    hanging_plant(-116, 92, -52, TERRA, 62)
+    hanging_plant(-76, 114, -52, CREAM, 36)
     hanging_plant(88, 104, -52, CREAM, 50)
     # beside the month shelf
     box((26, 2.4, 20), (-84, 40, -89), OAK)
     fern(pot((-84, 41.2, -88), 7, 11, CREAM, SOIL, 'round'), FROND, STEM, 20, 20)
     # on the desk
-    bush(pot((54, 0, -25), 5.4, 9, TERRA, SOIL), SMALL, 40, 12, 15)
-    lathe([(0, 0), (5.6, 0), (6.4, .8), (0, .8)], (15, 0, -24), CREAM)
-    lathe([(0, .8), (3, .8), (3.8, 3), (3.8, 8), (3.4, 8), (3.4, 7), (0, 7)], (15, 0, -24), RUST)
-    tube([(11.6, 6.6, -24), (8.6, 6.4, -24), (8.6, 3.2, -24), (11.8, 2.6, -24)], .55, RUST)
-    lathe([(0, 0), (3.4, 0), (3.6, .8), (2.7, 1), (2.7, 7), (2.3, 7.2), (0, 6.6)], (-6, 0, -26), WAX)
+    with group('plant-leafy'):
+        bush(pot((54, 0, -25), 5.4, 9, TERRA, SOIL), SMALL, 40, 12, 15)
+    if BAKE:
+        with group('plant-cactus'):
+            x, y, z = pot((54, 0, -25), 5.4, 9, CREAM, SOIL)
+            body = [(0, 0), (3, 0), (3.5, 3), (3.6, 9), (2.9, 13), (1.4, 15), (0, 15.4)]
+            lathe(body, (x, y, z), CACTUS, 28)
+            for side, h, up in ((-1, 6, 5), (1, 3.6, 4)):
+                tube([(x + side * 2.6, y + h, z), (x + side * 6, y + h, z), (x + side * 6.4, y + h + 1.4, z), (x + side * 6.4, y + h + up, z)], 1.35, CACTUS)
+            for i in range(9):
+                leaf(PETAL, (x, y + 15, z), i * .7, .75, .9)
+        with group('plant-tulips'):
+            x, y, z = pot((54, 0, -25), 5, 9.5, BLUE, SOIL, 'round')
+            for i, m in enumerate((CORAL, BUTTER, PINK, CORAL, PINK, BUTTER, CORAL)):
+                tx, tz, a = round_points(x, z, 0 if i == 0 else 5.4, i)
+                h = 17 - (i % 3) * 2.2
+                tube([(x, y, z), ((x * 2 + tx) / 3, y + h * .55, (z * 2 + tz) / 3), (tx, y + h, tz)], .35, STEM)
+                lathe([(0, 0), (1.5, .5), (2, 2), (1.7, 3.8), (1.2, 4.8), (.9, 4.4), (0, 2)], (tx, y + h - .3, tz), m, 16)
+                leaf(TULIP, (x, y, z), a + .5, 1.15, .8)
+    with group('mug'):
+        lathe([(0, 0), (5.6, 0), (6.4, .8), (0, .8)], (15, 0, -24), CREAM)
+        lathe([(0, .8), (3, .8), (3.8, 3), (3.8, 8), (3.4, 8), (3.4, 7), (0, 7)], (15, 0, -24), RUST)
+        tube([(11.6, 6.6, -24), (8.6, 6.4, -24), (8.6, 3.2, -24), (11.8, 2.6, -24)], .55, RUST)
+        lathe([(3.4, 7.05), (0, 7.05)], (15, 0, -24), TEA)
+    with group('candle'):
+        lathe([(0, 0), (3.4, 0), (3.6, .8), (2.7, 1), (2.7, 7), (2.3, 7.2), (0, 6.6)], (-6, 0, -26), WAX)
     # the seat by the window
-    rug((-52, FLOOR, 74), 62, 46)
+    with group('rug'):
+        rug((-52, FLOOR, 74), 62, 46)
     rattan_chair((-84, FLOOR, 66), .75)
+    with group('cat'):
+        cat((-81, FLOOR + 44.6, 69), .75)
     # drum side table: woven sides, wooden top
     for i in range(17):
         h = 1.2 + i * 2
@@ -314,7 +386,8 @@ def dress():
     lathe([(0, 33.5), (15.6, 33.5), (16, 34.2), (16, 35.4), (15.6, 36), (0, 36)], (-32, FLOOR, 104), OAK)
     top = books((-34, FLOOR + 36, 103), [(20, 3, 14, '#5f7a63'), (17, 2.6, 13, '#d9905f')], .3)
     lathe([(0, 0), (3, 0), (3.6, 2.6), (3.6, 7), (3.2, 7), (3.2, 6), (0, 6)], (-33, top, 103), CREAM)
-    books((6, FLOOR, 110), [(24, 3.6, 17, '#4f7f86'), (22, 3, 16, '#e0b25c'), (21, 4, 15, '#c9705a'), (17, 2.6, 13, '#efe2c6')], -.4)
+    with group('books'):
+        books((6, FLOOR, 110), [(24, 3.6, 17, '#4f7f86'), (22, 3, 16, '#e0b25c'), (21, 4, 15, '#c9705a'), (17, 2.6, 13, '#efe2c6')], -.4)
     # watering can
     x, z = 58, 88
     lathe([(0, 0), (9, 0), (9.6, 1), (8, 17), (7.2, 18), (6.6, 17), (0, 16)], (x, FLOOR, z), ENAMEL)
@@ -335,20 +408,20 @@ def dress():
         vine([c, (x, 74, z), (x + 3, 62, z), (x + 3, 62 - R.uniform(14, 42), z)], POTHOS, STEM)
     snake(pot((LEFT + 9, 63.2, 107), 4.5, 7, BLUE, SOIL, 'cyl'), BLADE, 8, .36)
     # pictures over the shelf
-    picture((-18, 100, BACK + 1.5), 28, 36, [(0, 4, 8, 8, '#e6b06a'), (-3, -8, 8, 5, '#7f9a6c'), (4, -10, 6, 4, '#c9705a')], OAK)
-    picture((14, 94, BACK + 1.5), 22, 28, [(0, -3, 5, 7, '#7f9a6c'), (0, 5, 3.4, 3.4, '#d9856f')], DARKW)
-    picture((44, 101, BACK + 1.5), 24, 24, [(0, 0, 7.5, 7.5, '#5f8d94'), (2.6, 1.6, 5.4, 5.6, '#f8f0dc')], OAK)
-    if NIGHT:  # the string's glow on the wall and beam
-        for q in range(8):
-            light('POINT', 2.6, (1, .66, .32), (LEFT + 22 + q * 33, TOP - 26, -44), (0, 0, 0), shadow_soft_size=.08)
+    with group('picture'):
+        picture((-18, 100, BACK + 1.5), 28, 36, [(0, 4, 8, 8, '#e6b06a'), (-3, -8, 8, 5, '#7f9a6c'), (4, -10, 6, 4, '#c9705a')], OAK)
+        picture((14, 94, BACK + 1.5), 22, 28, [(0, -3, 5, 7, '#7f9a6c'), (0, 5, 3.4, 3.4, '#d9856f')], DARKW)
+        picture((44, 101, BACK + 1.5), 24, 24, [(0, 0, 7.5, 7.5, '#5f8d94'), (2.6, 1.6, 5.4, 5.6, '#f8f0dc')], OAK)
     # fairy lights along the beam
-    fairy = mat('fairy', '#ffd68a', .5, emit=9)
-    for s in range(6):
-        x0 = LEFT + 3 + s * 44
-        pts = [(x0 + 44 * t, TOP - 14 - 52 * t * (1 - t), -46) for t in [q / 8 for q in range(9)]]
-        tube(pts, .18, DARKW)
-        for px, py, pz in pts[:-1]:
-            lathe([(0, -1), (.9, -.4), (.9, .4), (0, 1.2)], (px, py - 1.2, pz), fairy, 10)
+    with group('lights'):
+        fairy = mat('fairy', '#ffd68a', .5, emit=9)
+        for s in range(6):
+            x0 = LEFT + 3 + s * 44
+            pts = [(x0 + 44 * t, TOP - 14 - 52 * t * (1 - t), -46) for t in [q / 8 for q in range(9)]]
+            tube(pts, .18, DARKW)
+            for px, py, pz in pts[:-1]:
+                lathe([(0, -1), (.9, -.4), (.9, .4), (0, 1.2)], (px, py - 1.2, pz), fairy, 10)
+
 
 
 shell()
@@ -356,8 +429,6 @@ curtains()
 desk()
 shelf()
 lamp()
-if NIGHT:  # warm light by the reading chair
-    light('POINT', 9, (1, .64, .32), (-70, 60, 30), (0, 0, 0), shadow_soft_size=.15)
 dress()
 
 # Foliage outside the window: never seen, it only breaks up the sunlight.
@@ -366,10 +437,6 @@ for i in range(120):
     leaf(MONSTERA if i % 3 else FIG, at, R.uniform(0, 6), R.uniform(-1, 1), R.uniform(.7, 1.5)).visible_camera = False
 
 
-light('SUN', *((1.3, (.5, .64, 1)) if NIGHT else (19, (1, .74, .44))), (-215, 130, -18), (20, FLOOR, 40), angle=.012)
-light('AREA', 5 if NIGHT else 40, (.4, .55, 1) if NIGHT else (.8, .9, 1), (LEFT - 40, 70, 6), (0, -20, 0), size=1.6)
-light('AREA', 24 if NIGHT else 40, (.5, .55, 1) if NIGHT else (1, .9, .8), (230, 260, 330), (-20, 10, 0), size=2.6)
-light('POINT', 26 if NIGHT else 5, (1, .62, .3), (34, 28, -26), (34, 0, -26), shadow_soft_size=.04)
 world = bpy.data.worlds.new('w')
 scene.world = world
 world.use_nodes = True
@@ -378,24 +445,34 @@ bg = next((n for n in nodes if n.type == 'BACKGROUND'), None)
 if not bg:
     bg = nodes.new('ShaderNodeBackground')
     world.node_tree.links.new(bg.outputs[0], nodes.new('ShaderNodeOutputWorld').inputs[0])
-bg.inputs[0].default_value = srgb('#4a5088' if NIGHT else '#f2d9c4')
-bg.inputs[1].default_value = .5 if NIGHT else .34
-# Bright hazy sky behind the glass; it must not block the sun.
-sky = box((1, 230, 190), (LEFT - 12.5, 52, 6), mat('sky', *(('#2b3a70', 1, 'plain', 1, None, 0, .5) if NIGHT else ('#fff3dc', 1, 'plain', 1, None, 0, 1.7))), 0)
-sky.visible_shadow = sky.visible_diffuse = sky.visible_glossy = False
+
+# sun (power, colour, from), window glow, soft fill from the open side, lamp, fairy lights, chair, sky all round, sky in the window
+TIMES = {
+    'day': ((19, (1, .74, .44), (-215, 130, -18)), (40, (.8, .9, 1)), (40, (1, .9, .8)), 5, 0, 0, ('#f2d9c4', .34), ('#fff3dc', 1.7)),
+    'gold': ((17, (1, .47, .17), (-262, 74, 10)), (26, (1, .72, .55)), (27, (1, .72, .52)), 13, .9, 3, ('#e8a587', .3), ('#ffc27a', 1.5)),
+    'night': ((1.3, (.5, .64, 1), (-215, 130, -18)), (5, (.4, .55, 1)), (24, (.5, .55, 1)), 26, 2.6, 9, ('#4a5088', .5), ('#2b3a70', .5)),
+}
+
+
+def set_time(name):
+    for o in [o for o in scene.objects if o.type == 'LIGHT']:
+        bpy.data.objects.remove(o)
+    (sun, sun_color, sun_from), window, fill, lamp_power, fairy_power, chair_power, (air, air_power), _ = TIMES[name]
+    light('SUN', sun, sun_color, sun_from, (20, FLOOR, 40), angle=.012)
+    light('AREA', *window, (LEFT - 40, 70, 6), (0, -20, 0), size=1.6)
+    light('AREA', *fill, (230, 260, 330), (-20, 10, 0), size=2.6)
+    light('POINT', lamp_power, (1, .62, .3), (34, 28, -26), (34, 0, -26), shadow_soft_size=.04)
+    if chair_power:
+        light('POINT', chair_power, (1, .64, .32), (-70, 60, 30), (0, 0, 0), shadow_soft_size=.15)
+    if fairy_power:
+        for q in range(8):
+            light('POINT', fairy_power, (1, .66, .32), (LEFT + 22 + q * 33, TOP - 26, -44), (0, 0, 0), shadow_soft_size=.08)
+    bg.inputs[0].default_value = srgb(air)
+    bg.inputs[1].default_value = air_power
+
+
 scene.render.film_transparent = True  # the backdrop is a flat colour behind the picture
 
-# ---------------------------------------------------------------- camera and render
-cam = bpy.data.cameras.new('cam')
-cam.sensor_fit = 'VERTICAL'
-co = bpy.data.objects.new('cam', cam)
-if arg('view', 'room') == 'room':
-    cam.angle = math.radians(34.5)
-    aim(co, (430, 330, 610), (-18, 36, 12))
-else:
-    cam.angle = math.radians(42)
-    aim(co, (0, 150, 160), (0, 18, -14))
-scene.camera = co
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = arg('samples', 128)
 scene.cycles.use_denoising = True
@@ -409,6 +486,28 @@ for kind in ('OPTIX', 'CUDA'):
         scene.cycles.device = 'GPU'
         print('render device', kind)
         break
+
+# ---------------------------------------------------------------- camera and render
+if BAKE:
+    import bake
+    bake.run(scene, TIMES, set_time, os.path.abspath(arg('out', 'baked')), arg('samples', 768))
+    sys.exit()
+
+time = arg('time', 'day')
+set_time(time)
+color, power = TIMES[time][-1]
+sky = box((1, 230, 190), (LEFT - 12.5, 52, 6), mat('sky', color, 1, emit=power), 0)
+sky.visible_shadow = sky.visible_diffuse = sky.visible_glossy = False  # it must not block the sun
+cam = bpy.data.cameras.new('cam')
+cam.sensor_fit = 'VERTICAL'
+co = bpy.data.objects.new('cam', cam)
+if arg('view', 'room') == 'room':
+    cam.angle = math.radians(34.5)
+    aim(co, (430, 330, 610), (-18, 36, 12))
+else:
+    cam.angle = math.radians(42)
+    aim(co, (0, 150, 160), (0, 18, -14))
+scene.camera = co
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 scene.view_settings.exposure = .35

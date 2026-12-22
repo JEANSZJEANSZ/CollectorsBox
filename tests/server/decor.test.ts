@@ -15,7 +15,7 @@ afterAll(disposeTestEnv);
 let env: Awaited<ReturnType<typeof getTestEnv>>;
 let ana: App.SessionUser;
 let ben: App.SessionUser;
-const cosy: Decor = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'cactus', props: ['rug', 'cat'] };
+const cosy: Decor = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'cactus', backdrop: 'lilac', props: ['rug', 'cat'] };
 
 beforeEach(async () => {
 	env = await getTestEnv();

@@ -10,6 +10,7 @@
 	import InspectView from '#lib/scene/InspectView.svelte';
 	import { createLayoutSaver } from '#lib/scene/layoutSaver';
 	import TrashPanel from '#lib/scene/TrashPanel.svelte';
+	import type { View } from '#lib/scene/view';
 	import YearSwitcher from '#lib/scene/YearSwitcher.svelte';
 	import type { ItemDTO } from '#lib/shared/types';
 
@@ -21,6 +22,15 @@
 
 	let decor = $state.raw(untrack(() => data.decor));
 	let decorating = $state(false);
+	let panelHeight = $state(0);
+	let view = $state<View>('room');
+	/** Where to go back to when decorating ends. */
+	let viewBefore: View = 'room';
+	function decorate() {
+		viewBefore = view;
+		view = 'room'; // everything that can change is in sight
+		decorating = true;
+	}
 
 	let capturing = $state(false);
 	let inspecting = $state<ItemDTO | null>(null);
@@ -95,6 +105,7 @@
 		const month = new Date(`${r.monthKey}-01T00:00:00`).toLocaleString('en', { month: 'long' });
 		say(`Saved to ${month} box ✨`);
 		void refreshStreak();
+		view = 'desk'; // the box it lands in is close by there
 		await pictureReady(r.thumbUrl);
 		store.celebrate(r);
 	}
@@ -154,6 +165,8 @@
 		{decor}
 		{saver}
 		streak={streak.current}
+		bind:view
+		cover={decorating ? panelHeight : 0}
 		onInspect={(i: ItemDTO) => (inspecting = i)}
 		ontrash={trash}
 		ontrashopen={() => (trashOpen = true)}
@@ -166,14 +179,19 @@
 
 <header class="top">
 	{#if !store.readOnly}
-		<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash"><Icon name="trash" /></button>
+		<div class="side start">
+			<button class="round" onclick={() => (trashOpen = true)} aria-label="Open trash"><Icon name="trash" /></button>
+			{#if view === 'desk'}
+				<button class="round" onclick={() => (view = 'room')} aria-label="See the whole room"><Icon name="home" /></button>
+			{/if}
+		</div>
 	{:else}
 		<span class="spacer"></span>
 	{/if}
 	<YearSwitcher {store} />
 	<div class="side">
 		{#if !store.readOnly}
-			<button class="round" onclick={() => (decorating = true)} aria-label="Decorate"><Icon name="brush" /></button>
+			<button class="round" onclick={decorate} aria-label="Decorate"><Icon name="brush" /></button>
 		{/if}
 		<a class="round" href="/friends" aria-label="Friends"><Icon name="users" /></a>
 	</div>
@@ -225,7 +243,7 @@
 	<UploadIssues items={rejected} onchange={(left) => (rejected = left)} onuploaded={uploadedLate} onclose={() => (issuesOpen = false)} />
 {/if}
 {#if decorating}
-	<DecorPanel {decor} onchange={(d) => (decor = d)} onclose={() => (decorating = false)} />
+	<DecorPanel {decor} bind:height={panelHeight} onchange={(d) => (decor = d)} onclose={() => ((decorating = false), (view = viewBefore))} />
 {/if}
 {#if capturing}<CaptureFlow onsaved={saved} onclose={() => (capturing = false)} />{/if}
 {#if toast}
@@ -240,6 +258,7 @@
 	.top { position: fixed; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; align-items: center; padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0; z-index: 10; pointer-events: none; }
 	.top > * { pointer-events: auto; }
 	.side { display: flex; gap: 0.5rem; justify-self: end; }
+	.start { justify-self: start; }
 	.spacer { width: 2.5rem; }
 	.issues { position: fixed; top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.1rem); left: 50%; transform: translateX(-50%); z-index: 10; font: inherit; font-size: 0.9rem; white-space: nowrap; min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; border: 0; background: rgba(251, 244, 228, 0.95); color: #3a2a20; }
 	.round { border: 0; color: #3a2a20; font: inherit; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); text-decoration: none; }

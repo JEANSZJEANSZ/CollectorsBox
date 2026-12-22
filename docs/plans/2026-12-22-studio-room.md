@@ -5,6 +5,7 @@
 - Target: the look of the game Hozy. A cutaway room like a dollhouse, detailed furniture, soft realistic light, sun patches with leaf shadows.
 - Style: a **plant-filled studio**. Tall window, many hanging and potted plants, light wood, linen and rattan.
 - The app opens on the whole room. Tapping the desk or shelf glides the camera in to today's desk view, where keepsakes are played with.
+- Look approved from still pictures. A sleeping cat lies on the rattan chair, the backdrop colour can be changed like the wall and wood, and the broken-brick edges stay.
 - Every model is made for this app, in Blender, from scripts in `art/room/`. No downloaded models.
 
 This replaces the earlier decision to leave the room out.
@@ -15,6 +16,15 @@ This replaces the earlier decision to leave the room out.
 - The room itself (walls, floor, furniture, plants) is static. Its light is calculated once in Blender (Cycles) and saved as light textures for several times of day. The app blends between them by the clock, so the phone does almost no lighting work.
 - Light is stored separately from colour, so "Make it your own" can still recolour walls, wood and lamp.
 - Boxes, keepsakes, streak calendar, trash can and the save moment stay live objects.
+
+## Rebuilding the room
+
+```
+blender -b --factory-startup -P art/room/build.py -- --bake --out DIR --samples 512
+python art/room/pack.py DIR
+```
+
+`pack.py` writes the files in `src/lib/scene/room/`. For a still picture instead: `-- --out look.png --time day`.
 
 ## Steps
 

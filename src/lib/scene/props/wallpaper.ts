@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 import type { WALLS } from '#lib/shared/decor';
-import { canvasTexture } from './lowpoly';
+import { canvasTexture } from './canvasTexture';
 
 type Wall = (typeof WALLS)[keyof typeof WALLS];
-/** Size of one repeat on the wall, in cm. */
-const TILE = 14;
 const PX = 128;
 
 /** One small repeating tile for a patterned wall, or null for a plain one. */
-export function wallpaper(wall: Wall, width: number, height: number): THREE.CanvasTexture | null {
+export function wallpaper(wall: Wall): THREE.CanvasTexture | null {
 	const { pattern, ink } = wall;
 	if (!pattern || !ink) return null;
 	const t = canvasTexture(PX, PX, (g) => {
@@ -27,7 +25,6 @@ export function wallpaper(wall: Wall, width: number, height: number): THREE.Canv
 			}
 	});
 	t.wrapS = t.wrapT = THREE.RepeatWrapping;
-	t.repeat.set(width / TILE, height / TILE);
 	return t;
 }
 

@@ -15,15 +15,19 @@
 	import Shelf from './Shelf.svelte';
 	import StreakCalendar from './StreakCalendar.svelte';
 	import TrashCan from './TrashCan.svelte';
-	import Window from './Window.svelte';
 	import { GRAVITY } from './constants';
 	import type { DeskStore } from './desk.svelte';
 	import { Interaction, provideInteraction } from './interaction';
+	import type { View } from './view';
 
 	let {
 		store,
 		decor,
 		streak,
+		view,
+		cover,
+		onready,
+		onfail,
 		onrest,
 		onopenbox,
 		oninspect,
@@ -34,6 +38,10 @@
 		store: DeskStore;
 		decor: Decor;
 		streak: number;
+		view: View;
+		cover: number;
+		onready: () => void;
+		onfail: () => void;
 		onrest: () => void;
 		onopenbox: (monthKey: string) => void;
 		oninspect: (item: ItemDTO) => void;
@@ -52,11 +60,10 @@
 	let trashHot = $state(false);
 </script>
 
-<CameraRig />
+<CameraRig {view} {cover} />
 <DragController />
 <Lights />
-<Room {decor} />
-<Window />
+<Room {decor} {onready} {onfail} />
 <!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->
 <World gravity={GRAVITY} framerate={60}>
 	<PhysicsTune />

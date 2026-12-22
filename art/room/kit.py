@@ -3,10 +3,33 @@ Everything takes the app's coordinates: centimetres, y up, desk top at y = 0, ba
 import bpy
 import math
 import random
+import sys
 from mathutils import Matrix, Vector
 
 R = random.Random(7)
+BAKE = '--bake' in sys.argv  # lighter shapes, and materials that survive joining
+_group = ['base']
 FLOOR, BACK, LEFT, RIGHT, FRONT, TOP = -70, -100, -150, 118, 150, 170
+
+
+class group:
+    """Everything made inside `with group('rug'):` can be switched on and off in the app."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __enter__(self):
+        _group.append(self.name)
+
+    def __exit__(self, *_):
+        _group.pop()
+
+
+def tag(o, by_vertex=False):
+    """Notes the group, and whether light is stored per vertex (thin things) or in a picture (big surfaces)."""
+    o['group'] = _group[-1]
+    o['by_vertex'] = by_vertex
+    return o
 
 
 def P(x, y, z):
@@ -33,7 +56,7 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
     N, L = nt.nodes, nt.links
     b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
     b.inputs['Roughness'].default_value = rough
-    b.inputs['Metallic'].default_value = metal
+    b.inputs['Metallic'].default_value = 0 if BAKE else metal
     b.inputs['Base Color'].default_value = srgb(color)
 
     def noise(sc, detail=4, vec=None, dist=0.0):
@@ -54,23 +77,32 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
         return r
 
     def bump(h, strength, dist=.002):
+        if BAKE:
+            return
         u = N.new('ShaderNodeBump')
         u.inputs['Strength'].default_value = strength
         u.inputs['Distance'].default_value = dist
         L.new(h, u.inputs['Height'])
         L.new(u.outputs['Normal'], b.inputs['Normal'])
 
-    tc = N.new('ShaderNodeTexCoord').outputs['Object']
+    def attribute(name, output):
+        a = N.new('ShaderNodeAttribute')
+        a.attribute_name = name
+        return a.outputs[output]
+
+    def own_random():
+        return attribute('rnd', 'Fac') if BAKE else N.new('ShaderNodeObjectInfo').outputs['Random']
+
+    tc = attribute('opos', 'Vector') if BAKE else N.new('ShaderNodeTexCoord').outputs['Object']
     out = None
     if kind == 'wood':
         mp = N.new('ShaderNodeMapping')
         mp.inputs['Scale'].default_value = [(1.4 if i == axis else 22) * scale for i in range(3)]
         L.new(tc, mp.inputs['Vector'])
-        oi = N.new('ShaderNodeObjectInfo')
         mul = N.new('ShaderNodeMath')
         mul.operation = 'MULTIPLY'
         mul.inputs[1].default_value = 50
-        L.new(oi.outputs['Random'], mul.inputs[0])
+        L.new(own_random(), mul.inputs[0])
         cx = N.new('ShaderNodeCombineXYZ')
         for i in range(3):
             L.new(mul.outputs[0], cx.inputs[i])
@@ -102,16 +134,22 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
         b.inputs['Sheen Weight'].default_value = .4
     elif kind == 'leaf':
         out = ramp(noise(14, 3, tc).outputs[0], color2 or color, color).outputs[0]
+    elif kind == 'fur':
+        w = N.new('ShaderNodeTexWave')
+        w.inputs['Scale'].default_value = 7 * scale
+        w.inputs['Distortion'].default_value = 5
+        w.inputs['Detail Scale'].default_value = 1.2
+        L.new(tc, w.inputs['Vector'])
+        out = ramp(w.outputs[1], color2 or color, color, .12, .42).outputs[0]
     elif kind == 'glaze':
         out = ramp(noise(26, 6, tc).outputs[0], color2 or color, color, .35, .5).outputs[0]
     if out:
         if vary:
-            oi = N.new('ShaderNodeObjectInfo')
             hs = N.new('ShaderNodeHueSaturation')
             mr = N.new('ShaderNodeMapRange')
             mr.inputs['To Min'].default_value = 1 - vary
             mr.inputs['To Max'].default_value = 1 + vary
-            L.new(oi.outputs['Random'], mr.inputs[0])
+            L.new(own_random(), mr.inputs[0])
             L.new(mr.outputs[0], hs.inputs['Value'])
             L.new(out, hs.inputs['Color'])
             out = hs.outputs[0]
@@ -142,7 +180,7 @@ def grain(m, axis):
 
 # ---------------------------------------------------------------- shapes
 def link(o, m=None, smooth=False):
-    bpy.context.scene.collection.objects.link(o)
+    bpy.context.scene.collection.objects.link(tag(o))
     if m:
         o.data.materials.append(m)
     if smooth and o.type == 'MESH':
@@ -175,7 +213,7 @@ def box(size, at, m, bev=.5, rot=(0, 0, 0)):
     if bev:
         b = o.modifiers.new('b', 'BEVEL')
         b.width = min(bev, min(size) * .45) / 100
-        b.segments = 3
+        b.segments = 1 if BAKE else 3
         o.modifiers.new('n', 'WEIGHTED_NORMAL')
     return o
 
@@ -183,6 +221,8 @@ def box(size, at, m, bev=.5, rot=(0, 0, 0)):
 def lathe(profile, at, m, seg=40, smooth=True):
     """Spins [(radius, height)] in cm, listed bottom to top, round the vertical."""
     n = len(profile)
+    if BAKE:
+        seg = max(10, seg // 2)
     v = [(r / 100 * math.cos(i / seg * math.tau), r / 100 * math.sin(i / seg * math.tau), h / 100) for i in range(seg) for r, h in profile]
     f = [(i * n + j, (i + 1) % seg * n + j, (i + 1) % seg * n + j + 1, i * n + j + 1) for i in range(seg) for j in range(n - 1)]
     o = mesh('lathe', v, f, grain(m, 2), smooth)
@@ -200,8 +240,8 @@ def tube(points, radius, m, cyclic=False, res=6):
     c = bpy.data.curves.new('tube', 'CURVE')
     c.dimensions = '3D'
     c.bevel_depth = radius / 100
-    c.bevel_resolution = 3
-    c.resolution_u = res
+    c.bevel_resolution = 3 if not BAKE else 1 if radius > .8 else 0
+    c.resolution_u = res if not BAKE else 1 if len(points) > 9 else 2 if radius < .5 else 3
     c.use_fill_caps = True
     s = c.splines.new('NURBS' if len(points) > 2 else 'POLY')
     s.points.add(len(points) - 1)
@@ -211,12 +251,12 @@ def tube(points, radius, m, cyclic=False, res=6):
     if len(points) > 2:
         s.order_u = 3
         s.use_endpoint_u = not cyclic
-    return link(bpy.data.objects.new('tube', c), m)
+    return tag(link(bpy.data.objects.new('tube', c), m), True)
 
 
 def pillow(size, at, m, rot=(0, 0, 0)):
     w, h, d = size
-    n = 18
+    n = 10 if BAKE else 18
     v, f = [], []
     for s, side in enumerate((1, -1)):
         for i in range(n + 1):
@@ -227,7 +267,7 @@ def pillow(size, at, m, rot=(0, 0, 0)):
                 pt = 1 - .07 * (1 - u * u) * t ** 6
                 v.append((u * w / 200 * pu, side * d / 200 * puff, t * h / 200 * pt))
         base = s * (n + 1) ** 2
-        f += [tuple(base + q for q in (quad if s else quad[::-1])) for quad in grid_faces(n, n)]
+        f += [tuple(base + q for q in (quad[::-1] if s else quad)) for quad in grid_faces(n, n)]
     o = mesh('pillow', v, f, m, True)
     o.location = P(*at)
     o.rotation_euler = (rot[0], -rot[2], rot[1])
@@ -239,6 +279,8 @@ def pillow(size, at, m, rot=(0, 0, 0)):
 def leafmesh(name, length, width, m, bend=.35, fold=.18, splits=0, heart=False, tip=1.6):
     """One leaf along +x, stored once and used many times."""
     n, k = 22, 8
+    if BAKE:
+        n, k = (18, 2) if splits else (6, 1) if length > 10 else (3, 1)
     v = []
     for i in range(n + 1):
         t = i / n
@@ -261,7 +303,7 @@ def leafmesh(name, length, width, m, bend=.35, fold=.18, splits=0, heart=False, 
 
 
 def leaf(me, at, yaw, pitch, scale=1.0, roll=0.0):
-    o = bpy.data.objects.new(me.name, me)
+    o = tag(bpy.data.objects.new(me.name, me), True)
     bpy.context.scene.collection.objects.link(o)
     o.matrix_world = (Matrix.Translation(P(*at)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(-pitch, 4, 'Y')
                       @ Matrix.Rotation(roll, 4, 'X') @ Matrix.Scale(scale, 4))
@@ -328,7 +370,7 @@ def fern(at, me, stem, n=22, length=26):
         a = i * 2.4
         l = length * R.uniform(.7, 1.1)
         rise = R.uniform(.35, 1.0)
-        pts = [(x + math.cos(a) * l * t, y + l * (rise * t - t * t * 1.05), z - math.sin(a) * l * t) for t in [q / 7 for q in range(8)]]
+        pts = [(x + math.cos(a) * l * t, max(y + l * (rise * t - t * t * 1.05), FLOOR + 1), z - math.sin(a) * l * t) for t in [q / 7 for q in range(8)]]
         tube(pts, .16, stem, res=3)
         for q, p in enumerate(pts[1:], 1):
             for s in (-1, 1):

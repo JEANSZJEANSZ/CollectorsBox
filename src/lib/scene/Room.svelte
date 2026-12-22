@@ -1,71 +1,134 @@
 <script lang="ts">
-	import { T } from '@threlte/core';
-	import { onDestroy } from 'svelte';
-	import { WALLS, type Decor } from '#lib/shared/decor';
+	import { T, useTask, useThrelte } from '@threlte/core';
+	import { onDestroy, onMount } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import * as THREE from 'three';
+	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
+	import type { Vec3 } from '#lib/shared/types';
+	import { useAmbience } from './ambience.svelte.ts';
 	import { FLOOR_Y } from './constants';
-	import Books from './props/Books.svelte';
-	import Cat from './props/Cat.svelte';
-	import FairyLights from './props/FairyLights.svelte';
-	import Picture from './props/Picture.svelte';
-	import Rug from './props/Rug.svelte';
+	import Glow from './props/Glow.svelte';
+	import { glowTexture } from './props/surfaces';
 	import WallClock from './props/WallClock.svelte';
-	import { boardTexture, panelTexture } from './props/surfaces';
 	import { wallpaper } from './props/wallpaper';
+	import SkyPane from './SkyPane.svelte';
+	import { BAKED, loadStudio, relativeTint, type Studio } from './room/studio';
 
-	let { decor }: { decor: Decor } = $props();
+	let { decor, onready, onfail }: { decor: Decor; onready: () => void; onfail: () => void } = $props();
+	const ambience = useAmbience();
+	const { scene, invalidate } = useThrelte();
+	const a = $derived(ambience.current);
 
-	const WALL_W = 600;
-	const WALL_H = 260;
-	/** Height of the painted panelling, measured from the desk top (y = 0). */
-	const RAIL_Y = 2;
-	const PANEL_H = RAIL_Y - FLOOR_Y;
-	const floor = boardTexture(6, 11, true);
-	floor.repeat.set(3, 4);
-	const panels = panelTexture();
-	panels.repeat.set(WALL_W / 9, 1);
-	onDestroy(() => {
-		floor.dispose();
-		panels.dispose();
+	let studio = $state.raw<Studio | null>(null);
+	let gone = false;
+	onMount(() => {
+		loadStudio().then(
+			(s) => {
+				if (gone) return s.dispose();
+				studio = s;
+				onready();
+			},
+			(e) => {
+				console.error('The room failed to load', e);
+				if (!gone) onfail();
+			}
+		);
 	});
+	onDestroy(() => {
+		gone = true;
+		studio?.dispose();
+		scene.background = null;
+	});
+
+	const has = (id: PropId) => decor.props.includes(id);
+	const shown = (group: string) => group === 'base' || (group.startsWith('plant-') ? group === `plant-${decor.plant}` : has(group as PropId));
+
 	const wall = $derived(WALLS[decor.wall]);
-	const paper = $derived(wallpaper(wall, WALL_W, WALL_H));
+	const paper = $derived(wallpaper(wall));
 	$effect(() => {
 		const t = paper;
 		return () => t?.dispose();
 	});
+
+	$effect(() => {
+		if (!studio) return;
+		studio.mix.set(...a.bake);
+		const warm = new THREE.Color(LAMPS[decor.lamp].glow);
+		for (const { group, tint, mesh } of studio.parts) {
+			mesh.visible = shown(group);
+			const { uniforms } = mesh.material;
+			if (tint === 'wood') relativeTint(WOODS[decor.wood].color, BAKED.wood, uniforms.tint.value);
+			else if (tint === 'side') relativeTint(wall.side, BAKED.side, uniforms.tint.value);
+			else if (tint === 'wall') {
+				// A patterned wall brings its own colour.
+				relativeTint(paper ? '#ffffff' : wall.color, BAKED.wall, uniforms.tint.value);
+				uniforms.paper.value = paper;
+				if ('PAPER' in mesh.material.defines !== !!paper) {
+					if (paper) mesh.material.defines.PAPER = '';
+					else delete mesh.material.defines.PAPER;
+					mesh.material.needsUpdate = true;
+				}
+			} else if (tint === 'shade') {
+				relativeTint(LAMPS[decor.lamp].shade, BAKED.shade, uniforms.tint.value);
+				uniforms.glow.value.copy(warm).multiplyScalar(a.lampGlow * 0.5);
+			} else if (tint === 'bulb') uniforms.glow.value.set('#ffd9a0').multiplyScalar(0.3 + a.lampGlow);
+			else if (tint === 'fairy') uniforms.glow.value.set('#ffce85').multiplyScalar(0.55 + a.lampGlow * 0.7);
+		}
+		invalidate();
+	});
+
+	const day = new THREE.Color();
+	const night = new THREE.Color();
+	$effect(() => {
+		const b = BACKDROPS[decor.backdrop];
+		scene.background = day.set(b.day).lerp(night.set(b.night), a.bake[2]).clone();
+		invalidate();
+	});
+
+	// The cat breathes slowly, unless the viewer prefers less motion.
+	const CUSHION_Y = -25.4;
+	let time = 0;
+	useTask((dt) => {
+		if (!studio || prefersReducedMotion.current) return;
+		time += dt;
+		const breath = 1 + Math.sin(time * 1.6) * 0.022;
+		for (const { group, mesh } of studio.parts) {
+			if (group !== 'cat' || !mesh.visible) continue;
+			mesh.userData.y ??= mesh.position.y;
+			mesh.scale.y = mesh.scale.x * breath;
+			mesh.position.y = CUSHION_Y + (mesh.userData.y - CUSHION_Y) * breath;
+		}
+	});
+
+	// Extras can come and go, so their contact shadows are drawn here instead of stored.
+	const soft = glowTexture();
+	onDestroy(() => soft.dispose());
+	const shadows = $derived<[at: Vec3, size: number][]>([
+		...(has('mug') ? [[[15, 0.12, -24], 24] as [Vec3, number]] : []),
+		...(has('candle') ? [[[-6, 0.12, -26], 14] as [Vec3, number]] : []),
+		...(decor.plant !== 'none' ? [[[54, 0.12, -25], 19] as [Vec3, number]] : []),
+		...(has('books') ? [[[6, FLOOR_Y + 0.4, 110], 56] as [Vec3, number]] : [])
+	]);
 </script>
 
-<T.Mesh position={[0, FLOOR_Y, 0]} rotation.x={-Math.PI / 2} receiveShadow>
-	<T.PlaneGeometry args={[600, 400]} />
-	<T.MeshStandardMaterial map={floor} color="#b98558" roughness={0.85} />
-</T.Mesh>
-<T.Mesh position={[0, 50, -100]} receiveShadow>
-	<T.PlaneGeometry args={[WALL_W, WALL_H]} />
-	{#if paper}
-		<T.MeshStandardMaterial map={paper} roughness={1} />
-	{:else}
-		<T.MeshStandardMaterial color={wall.color} roughness={1} />
+{#if studio}
+	{#each studio.parts as { mesh } (mesh.uuid)}
+		<T is={mesh} dispose={false} />
+	{/each}
+	{#each shadows as [position, size] (position.join())}
+		<T.Mesh {position} rotation.x={-Math.PI / 2} raycast={() => {}}>
+			<T.PlaneGeometry args={[size, size]} />
+			<T.MeshBasicMaterial map={soft} color="#2a1408" opacity={0.75} transparent depthWrite={false} />
+		</T.Mesh>
+	{/each}
+	<SkyPane />
+	{#if has('clock')}<WallClock />{/if}
+	<Glow position={[34, 29, -24]} size={95} color="#ffa24d" strength={a.lampGlow * 0.42} />
+	{#if has('candle') && a.lampGlow > 0.3}
+		<T.Mesh position={[-6, 8.6, -26]} scale={[0.75, 1.5, 0.75]} raycast={() => {}}>
+			<T.SphereGeometry args={[1, 8, 8]} />
+			<T.MeshBasicMaterial color="#ffe2a0" />
+		</T.Mesh>
+		<Glow position={[-6, 8.6, -25.4]} size={28} color="#ff9e48" strength={a.lampGlow * 0.7} />
 	{/if}
-</T.Mesh>
-
-<!-- painted panelling, rail and skirting -->
-<T.Mesh position={[0, FLOOR_Y + PANEL_H / 2, -99.4]} receiveShadow>
-	<T.PlaneGeometry args={[WALL_W, PANEL_H]} />
-	<T.MeshStandardMaterial map={panels} color="#f3e6cd" roughness={0.9} />
-</T.Mesh>
-<T.Mesh position={[0, RAIL_Y, -98.8]} castShadow receiveShadow>
-	<T.BoxGeometry args={[WALL_W, 3, 2.6]} />
-	<T.MeshStandardMaterial color="#f7ecd6" roughness={0.8} />
-</T.Mesh>
-<T.Mesh position={[0, FLOOR_Y + 5, -98.8]} receiveShadow>
-	<T.BoxGeometry args={[WALL_W, 10, 2]} />
-	<T.MeshStandardMaterial color="#f0e2c8" roughness={0.8} />
-</T.Mesh>
-
-<!-- Room props have no colliders: keepsakes only ever live on the desk. -->
-{#if decor.props.includes('rug')}<Rug />{/if}
-{#if decor.props.includes('lights')}<FairyLights />{/if}
-{#if decor.props.includes('clock')}<WallClock />{/if}
-{#if decor.props.includes('picture')}<Picture wood={decor.wood} />{/if}
-{#if decor.props.includes('books')}<Books />{/if}
-{#if decor.props.includes('cat')}<Cat />{/if}
+{/if}

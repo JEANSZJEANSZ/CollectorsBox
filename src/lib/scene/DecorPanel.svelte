@@ -1,15 +1,21 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
+	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
 	import Icon from '#lib/ui/Icon.svelte';
 
-	let { decor, onchange, onclose }: { decor: Decor; onchange: (decor: Decor) => void; onclose: () => void } = $props();
+	let {
+		decor,
+		height = $bindable(0),
+		onchange,
+		onclose
+	}: { decor: Decor; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
 
-	type Choice = 'wall' | 'wood' | 'boxes' | 'lamp' | 'plant';
+	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant';
 	type Tab = Choice | 'props';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'wall', label: 'Wall' },
 		{ id: 'wood', label: 'Wood' },
+		{ id: 'backdrop', label: 'Backdrop' },
 		{ id: 'boxes', label: 'Boxes' },
 		{ id: 'lamp', label: 'Lamp' },
 		{ id: 'plant', label: 'Plant' },
@@ -40,7 +46,8 @@
 	const entries = <K extends string, V>(o: Record<K, V>) => Object.entries(o) as [K, V][];
 	const OPTIONS: Record<Choice, { id: string; label: string; look: string }[]> = {
 		wall: entries(WALLS).map(([id, w]) => ({ id, label: w.label, look: wallLook(w) })),
-		wood: entries(WOODS).map(([id, w]) => ({ id, label: w.label, look: bands([w.top, w.top, w.shelf], '180deg') })),
+		wood: entries(WOODS).map(([id, w]) => ({ id, label: w.label, look: w.color })),
+		backdrop: entries(BACKDROPS).map(([id, b]) => ({ id, label: b.label, look: bands([b.day, b.night]) })),
 		boxes: entries(BOX_SETS).map(([id, b]) => ({ id, label: b.label, look: bands(b.colors.slice(0, 6)) })),
 		lamp: entries(LAMPS).map(([id, l]) => ({ id, label: l.label, look: l.shade })),
 		plant: entries(PLANTS).map(([id, p]) => ({ id, label: p.label, look: PLANT_LOOK[id] }))
@@ -50,14 +57,10 @@
 	let tab = $state<Tab>('wall');
 	let busy = $state(false);
 	let failed = $state(false);
-	/** Lifts the scene while floor things are being picked, so they aren't hidden behind this panel. */
-	let lift = $state(false);
 	let panel: HTMLElement;
-	let height = $state(0);
 
 	function openTab(id: Tab) {
 		tab = id;
-		lift = false;
 	}
 	function ontabkey(e: KeyboardEvent) {
 		const i = TABS.findIndex((t) => t.id === tab);
@@ -73,7 +76,6 @@
 		onchange(normalizeDecor({ ...decor, [part]: id }));
 	}
 	function toggle(id: PropId, on: boolean) {
-		lift = PROPS[id].place === 'floor';
 		onchange(normalizeDecor({ ...decor, props: on ? [...decor.props, id] : decor.props.filter((p) => p !== id) }));
 	}
 
@@ -106,17 +108,6 @@
 		const before = document.activeElement as HTMLElement | null;
 		panel.focus({ preventScroll: true });
 		return () => before?.focus?.({ preventScroll: true });
-	});
-
-	$effect(() => {
-		const stage = document.querySelector<HTMLElement>('.stage');
-		if (!stage) return;
-		stage.style.transition = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : 'transform 350ms ease';
-		stage.style.transform = lift ? `translateY(${24 - height}px)` : '';
-	});
-	$effect(() => () => {
-		const stage = document.querySelector<HTMLElement>('.stage');
-		if (stage) stage.style.transform = '';
 	});
 </script>
 
@@ -156,7 +147,7 @@
 			</div>
 		{:else}
 			{@const part = tab}
-			<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={OPTIONS[part].length > 4 ? 3 : 4}>
+			<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={OPTIONS[part].length === 6 ? 3 : 4}>
 				{#each OPTIONS[part] as o (part + o.id)}
 					<label class="option">
 						<input type="radio" name="decor-{part}" value={o.id} checked={decor[part] === o.id} disabled={busy} onchange={() => choose(part, o.id)} />

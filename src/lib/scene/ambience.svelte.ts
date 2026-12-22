@@ -21,33 +21,36 @@ export interface Ambience {
 	skyBottom: string;
 	/** 0 to 1, visibility of stars in the window. */
 	stars: number;
-	/** 0 to 1, strength of the soft window light thrown on the wall. */
+	/** 0 to 1, how much a low sun warms the sky in the window. */
 	wallLight: number;
+	/** How much of the room's stored day, golden hour and night light to use. */
+	bake: Vec3;
 }
 
 /**
  * The day as keyframes, earliest first; the last one blends into the first across midnight.
- * The sun comes up on the right and sets on the window side (left). At night the same light is a faint moon.
+ * The room only has a window on the left, so the sun always shines from there. At night the same light is a faint moon.
  */
 const KEYFRAMES: [hour: number, light: Ambience][] = [
 	// night
 	[
 		4.5,
 		{
-			ambientColor: '#96a0c8',
+			ambientColor: '#c4b0ac',
 			ambientIntensity: 1.5,
-			hemiSky: '#8a9ad0',
+			hemiSky: '#cdb4a8',
 			hemiGround: '#5a4a50',
 			hemiIntensity: 0.6,
 			sunColor: '#9db4ee',
 			sunIntensity: 0.45,
-			sunPos: [30, 130, 80],
+			sunPos: [-60, 125, 60],
 			lampIntensity: 2800,
 			lampGlow: 0.95,
 			skyTop: '#0c1430',
 			skyBottom: '#25305c',
 			stars: 1,
-			wallLight: 0.12
+			wallLight: 0.12,
+			bake: [0, 0, 1]
 		}
 	],
 	// dawn
@@ -61,13 +64,14 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			hemiIntensity: 0.6,
 			sunColor: '#ffb79a',
 			sunIntensity: 0.9,
-			sunPos: [90, 75, 90],
+			sunPos: [-115, 80, 55],
 			lampIntensity: 1100,
 			lampGlow: 0.6,
 			skyTop: '#6f83b8',
 			skyBottom: '#f6b79c',
 			stars: 0.1,
-			wallLight: 0.2
+			wallLight: 0.2,
+			bake: [0.3, 0.2, 0.5]
 		}
 	],
 	// morning
@@ -81,13 +85,14 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			hemiIntensity: 0.65,
 			sunColor: '#ffe6c0',
 			sunIntensity: 1.9,
-			sunPos: [80, 105, 95],
+			sunPos: [-115, 110, 50],
 			lampIntensity: 300,
 			lampGlow: 0.15,
 			skyTop: '#8fc3ea',
 			skyBottom: '#fdeccb',
 			stars: 0,
-			wallLight: 0.45
+			wallLight: 0.45,
+			bake: [0.85, 0.12, 0]
 		}
 	],
 	// midday
@@ -101,13 +106,14 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			hemiIntensity: 0.65,
 			sunColor: '#ffdcb6',
 			sunIntensity: 2,
-			sunPos: [-40, 145, 90],
+			sunPos: [-80, 145, 50],
 			lampIntensity: 260,
 			lampGlow: 0.1,
 			skyTop: '#7dbdec',
 			skyBottom: '#dff1f7',
 			stars: 0,
-			wallLight: 0.3
+			wallLight: 0.3,
+			bake: [1.05, 0, 0]
 		}
 	],
 	// afternoon
@@ -121,13 +127,14 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			hemiIntensity: 0.6,
 			sunColor: '#ffdca6',
 			sunIntensity: 2.1,
-			sunPos: [-85, 110, 85],
+			sunPos: [-105, 115, 45],
 			lampIntensity: 350,
 			lampGlow: 0.2,
 			skyTop: '#86bce2',
 			skyBottom: '#fce3b4',
 			stars: 0,
-			wallLight: 0.5
+			wallLight: 0.5,
+			bake: [0.9, 0.15, 0]
 		}
 	],
 	// golden hour
@@ -141,53 +148,56 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			hemiIntensity: 0.55,
 			sunColor: '#ff9f4f',
 			sunIntensity: 2.7,
-			sunPos: [-120, 65, 70],
+			sunPos: [-135, 65, 40],
 			lampIntensity: 800,
 			lampGlow: 0.45,
 			skyTop: '#e79a6c',
 			skyBottom: '#ffd27d',
 			stars: 0,
-			wallLight: 0.9
+			wallLight: 0.9,
+			bake: [0, 1, 0]
 		}
 	],
 	// dusk
 	[
 		19.25,
 		{
-			ambientColor: '#c4a8bc',
+			ambientColor: '#d3b0ac',
 			ambientIntensity: 1.35,
-			hemiSky: '#d2abb8',
+			hemiSky: '#dcb4a6',
 			hemiGround: '#6a4c50',
 			hemiIntensity: 0.6,
 			sunColor: '#f09a8c',
 			sunIntensity: 0.8,
-			sunPos: [-110, 70, 80],
+			sunPos: [-115, 75, 55],
 			lampIntensity: 2200,
 			lampGlow: 0.85,
 			skyTop: '#3f4684',
 			skyBottom: '#ee8f7c',
 			stars: 0.2,
-			wallLight: 0.2
+			wallLight: 0.2,
+			bake: [0.04, 0.24, 0.72]
 		}
 	],
 	// evening
 	[
 		21.25,
 		{
-			ambientColor: '#9ca4ca',
+			ambientColor: '#cbb4aa',
 			ambientIntensity: 1.5,
-			hemiSky: '#929fd2',
+			hemiSky: '#d6baa6',
 			hemiGround: '#5e4b50',
 			hemiIntensity: 0.6,
 			sunColor: '#a3b6ec',
 			sunIntensity: 0.45,
-			sunPos: [-60, 120, 80],
+			sunPos: [-70, 120, 60],
 			lampIntensity: 3000,
 			lampGlow: 1,
 			skyTop: '#121b3e',
 			skyBottom: '#34396c',
 			stars: 0.85,
-			wallLight: 0.12
+			wallLight: 0.12,
+			bake: [0, 0, 1]
 		}
 	]
 ];
@@ -225,7 +235,8 @@ export function ambienceAt(minutesOfDay: number): Ambience {
 		skyTop: color(a.skyTop, b.skyTop),
 		skyBottom: color(a.skyBottom, b.skyBottom),
 		stars: num(a.stars, b.stars),
-		wallLight: num(a.wallLight, b.wallLight)
+		wallLight: num(a.wallLight, b.wallLight),
+		bake: [num(a.bake[0], b.bake[0]), num(a.bake[1], b.bake[1]), num(a.bake[2], b.bake[2])]
 	};
 }
 

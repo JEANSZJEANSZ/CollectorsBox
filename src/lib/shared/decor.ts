@@ -7,16 +7,15 @@
 interface Wall {
 	label: string;
 	color: string;
+	/** The wall with the window. */
+	side: string;
 	/** Small repeating motif, drawn in `ink` over `color`. */
 	pattern?: 'stripes' | 'dots' | 'sprigs';
 	ink?: string;
 }
 interface Wood {
 	label: string;
-	top: string;
-	legs: string;
-	shelf: string;
-	shelfSide: string;
+	color: string;
 }
 interface BoxSet {
 	label: string;
@@ -29,30 +28,36 @@ interface Lamp {
 	/** Colour the shade glows in when the lamp is on. */
 	glow: string;
 }
+interface Backdrop {
+	label: string;
+	/** The colour round the room, by day and at night. */
+	day: string;
+	night: string;
+}
 interface Named {
 	label: string;
 }
 interface Prop extends Named {
 	/** Where it goes in the room. */
-	place: 'floor' | 'wall' | 'shelf' | 'desk';
+	place: 'floor' | 'wall' | 'desk';
 	/** On a desk nobody has decorated yet. */
 	starter?: boolean;
 }
 
 const walls = {
-	cream: { label: 'Cream', color: '#efe0c8' },
-	sage: { label: 'Sage', color: '#c3cda9' },
-	butter: { label: 'Butter stripe', color: '#f3e2b3', pattern: 'stripes', ink: '#ecd698' },
-	rose: { label: 'Rose dot', color: '#ebc9ba', pattern: 'dots', ink: '#f6e2d6' },
-	sprig: { label: 'Sprig', color: '#efe8d6', pattern: 'sprigs', ink: '#a9b98c' },
-	dusk: { label: 'Dusk blue', color: '#93a9b8' }
+	cream: { label: 'Cream', color: '#efe4cf', side: '#c4cda8' },
+	sage: { label: 'Sage', color: '#c3cda9', side: '#efe4cf' },
+	butter: { label: 'Butter stripe', color: '#f3e2b3', side: '#e6c3a0', pattern: 'stripes', ink: '#ecd698' },
+	rose: { label: 'Rose dot', color: '#ebc9ba', side: '#d9a794', pattern: 'dots', ink: '#f6e2d6' },
+	sprig: { label: 'Sprig', color: '#efe8d6', side: '#b3c19d', pattern: 'sprigs', ink: '#a9b98c' },
+	dusk: { label: 'Dusk blue', color: '#93a9b8', side: '#e4d9c4' }
 } satisfies Record<string, Wall>;
 
 const woods = {
-	oak: { label: 'Oak', top: '#d2a574', legs: '#a47b52', shelf: '#7d5a3e', shelfSide: '#6f4f36' },
-	birch: { label: 'Birch', top: '#e6cda4', legs: '#c8a878', shelf: '#c09b6c', shelfSide: '#ad895c' },
-	cherry: { label: 'Cherry', top: '#b47c5c', legs: '#87533d', shelf: '#704434', shelfSide: '#633b2d' },
-	walnut: { label: 'Walnut', top: '#8d6448', legs: '#654530', shelf: '#573a29', shelfSide: '#4b3123' }
+	oak: { label: 'Oak', color: '#d9b07c' },
+	birch: { label: 'Birch', color: '#ecd6b0' },
+	cherry: { label: 'Cherry', color: '#b87a58' },
+	walnut: { label: 'Walnut', color: '#916749' }
 } satisfies Record<string, Wood>;
 
 const boxSets = {
@@ -75,11 +80,22 @@ const boxSets = {
 } satisfies Record<string, BoxSet>;
 
 const lamps = {
+	linen: { label: 'Linen', shade: '#f3dfb8', glow: '#ffc680' },
 	honey: { label: 'Honey', shade: '#e9b24e', glow: '#ffb050' },
-	linen: { label: 'Linen', shade: '#f2e4c9', glow: '#ffc680' },
 	rose: { label: 'Rose', shade: '#d98880', glow: '#ff9070' },
-	fern: { label: 'Fern', shade: '#7fa074', glow: '#c8b860' }
+	fern: { label: 'Fern', shade: '#7fa074', glow: '#d9b878' }
 } satisfies Record<string, Lamp>;
+
+const backdrops = {
+	coral: { label: 'Coral', day: '#e2a08c', night: '#3a365c' },
+	bubblegum: { label: 'Bubblegum', day: '#e59cc4', night: '#4a2c58' },
+	lilac: { label: 'Lilac', day: '#c8b5de', night: '#3a3162' },
+	sky: { label: 'Sky', day: '#a6cde0', night: '#243a5c' },
+	meadow: { label: 'Meadow', day: '#b5cb9b', night: '#28423c' },
+	butter: { label: 'Butter', day: '#f1d08c', night: '#4b3a4a' },
+	cream: { label: 'Cream', day: '#efe0c8', night: '#403a4e' },
+	cocoa: { label: 'Cocoa', day: '#9a705c', night: '#34262a' }
+} satisfies Record<string, Backdrop>;
 
 const plants = {
 	leafy: { label: 'Leafy' },
@@ -93,17 +109,18 @@ const props = {
 	mug: { label: 'Mug of tea', place: 'desk', starter: true },
 	candle: { label: 'Candle', place: 'desk', starter: true },
 	rug: { label: 'Rug', place: 'floor', starter: true },
-	lights: { label: 'Fairy lights', place: 'shelf', starter: true },
+	lights: { label: 'Fairy lights', place: 'wall', starter: true },
 	clock: { label: 'Wall clock', place: 'wall' },
-	picture: { label: 'Picture', place: 'wall', starter: true },
+	picture: { label: 'Pictures', place: 'wall', starter: true },
 	books: { label: 'Books', place: 'floor', starter: true },
-	cat: { label: 'Sleeping cat', place: 'floor' }
+	cat: { label: 'Sleeping cat', place: 'floor', starter: true }
 } satisfies Record<string, Prop>;
 
 export const WALLS: Record<keyof typeof walls, Wall> = walls;
 export const WOODS: Record<keyof typeof woods, Wood> = woods;
 export const BOX_SETS: Record<keyof typeof boxSets, BoxSet> = boxSets;
 export const LAMPS: Record<keyof typeof lamps, Lamp> = lamps;
+export const BACKDROPS: Record<keyof typeof backdrops, Backdrop> = backdrops;
 export const PLANTS: Record<keyof typeof plants, Named> = plants;
 export const PROPS: Record<keyof typeof props, Prop> = props;
 
@@ -115,6 +132,7 @@ export interface Decor {
 	boxes: keyof typeof BOX_SETS;
 	lamp: keyof typeof LAMPS;
 	plant: keyof typeof PLANTS;
+	backdrop: keyof typeof BACKDROPS;
 	props: PropId[];
 }
 
@@ -134,6 +152,7 @@ export function normalizeDecor(raw: unknown): Decor {
 		boxes: pick(BOX_SETS, r.boxes),
 		lamp: pick(LAMPS, r.lamp),
 		plant: pick(PLANTS, r.plant),
+		backdrop: pick(BACKDROPS, r.backdrop),
 		props: all.filter((id) => chosen.includes(id)) // catalogue order, no duplicates
 	};
 }

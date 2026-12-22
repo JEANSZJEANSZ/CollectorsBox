@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { DeskStore } from '#lib/scene/desk.svelte.ts';
 	import InspectView from '#lib/scene/InspectView.svelte';
+	import type { View } from '#lib/scene/view';
 	import YearSwitcher from '#lib/scene/YearSwitcher.svelte';
 	import type { ItemDTO } from '#lib/shared/types';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -11,6 +12,7 @@
 	// Read-only: their moves stay on this screen and are never saved to the owner's desk.
 	const store = untrack(() => (data.unavailable ? null : new DeskStore(data.items, { readOnly: true })));
 	let inspecting = $state<ItemDTO | null>(null);
+	let view = $state<View>('room');
 	let toast = $state<string | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function say(m: string) {
@@ -36,6 +38,7 @@
 			{store}
 			decor={data.decor}
 			saver={null}
+			bind:view
 			streak={data.streak.current}
 			onInspect={(i: ItemDTO) => (inspecting = i)}
 			ontrash={() => {}}
@@ -50,7 +53,11 @@
 	<header class="top">
 		<a class="round" href="/friends" aria-label="Back to friends"><Icon name="arrow-left" /></a>
 		<h1>{data.owner.displayName}'s desk</h1>
-		<span class="spacer"></span>
+		{#if view === 'desk'}
+			<button class="round" onclick={() => (view = 'room')} aria-label="See the whole room"><Icon name="home" /></button>
+		{:else}
+			<span class="spacer"></span>
+		{/if}
 	</header>
 	<div class="yearbar"><YearSwitcher {store} /></div>
 	<div class="bottom"><a class="pill" href="/">Back to my desk</a></div>
@@ -69,7 +76,7 @@
 	.spacer { width: 2.5rem; }
 	.yearbar { position: fixed; top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.25rem); left: 0; right: 0; display: flex; justify-content: center; z-index: 10; pointer-events: none; }
 	.yearbar > :global(*) { pointer-events: auto; }
-	.round { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); color: #3a2a20; text-decoration: none; }
+	.round { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 999px; background: rgba(251, 244, 228, 0.92); color: #3a2a20; text-decoration: none; border: 0; }
 	.bottom { position: fixed; left: 0; right: 0; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 10; pointer-events: none; }
 	.pill { pointer-events: auto; font: inherit; font-weight: 700; padding: 0.8rem 1.4rem; border-radius: 999px; background: #d96b4a; color: #fff; text-decoration: none; box-shadow: 0 6px 18px rgba(80, 40, 20, 0.35); }
 	.toast { position: fixed; left: 1rem; right: 1rem; bottom: 5.5rem; margin: 0 auto; max-width: 26rem; background: #2c211a; color: #f3ead8; padding: 0.7rem 1rem; border-radius: 0.75rem; text-align: center; z-index: 70; }

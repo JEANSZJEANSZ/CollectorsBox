@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor } from './decor';
+import { BACKDROPS, BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor } from './decor';
 
 const starters = Object.entries(PROPS).flatMap(([id, p]) => (p.starter ? [id] : []));
-const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', props: ['rug', 'cat'] };
+const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', backdrop: 'sky', props: ['rug', 'cat'] };
 
 describe('normalizeDecor', () => {
 	test('keeps a valid decor', () => {
@@ -53,6 +53,7 @@ describe('catalogue', () => {
 			boxes: Object.keys(BOX_SETS)[0],
 			lamp: Object.keys(LAMPS)[0],
 			plant: Object.keys(PLANTS)[0],
+			backdrop: Object.keys(BACKDROPS)[0],
 			props: starters
 		});
 	});
@@ -66,7 +67,7 @@ describe('catalogue', () => {
 	});
 
 	test('labels are short and plain ASCII', () => {
-		for (const list of [WALLS, WOODS, BOX_SETS, LAMPS, PLANTS, PROPS])
+		for (const list of [WALLS, WOODS, BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS])
 			for (const { label } of Object.values(list)) expect(label).toMatch(/^[A-Za-z ]{2,14}$/);
 	});
 });

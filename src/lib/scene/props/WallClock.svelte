@@ -2,7 +2,7 @@
 	import { T } from '@threlte/core';
 	import { onDestroy } from 'svelte';
 	import { useAmbience } from '../ambience.svelte.ts';
-	import { canvasTexture } from './lowpoly';
+	import { canvasTexture } from './canvasTexture';
 
 	// Shows the same local time the light follows.
 	const ambience = useAmbience();
@@ -28,7 +28,8 @@
 	onDestroy(() => face.dispose());
 </script>
 
-<T.Group position={[49, 84, -99]}>
+<!-- on the window wall, over the little plant shelf -->
+<T.Group position={[-149.5, 122, 112]} rotation.y={Math.PI / 2}>
 	<T.Mesh position={[0, 0, 0.8]} rotation.x={Math.PI / 2}>
 		<T.CylinderGeometry args={[R + 1.3, R + 1.3, 1.6, 28]} />
 		<T.MeshStandardMaterial color="#b9704c" roughness={0.8} />

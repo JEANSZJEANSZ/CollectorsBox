@@ -1,0 +1,178 @@
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
+import * as THREE from 'three';
+import aColor from './a-color.webp?url';
+import aDay from './a-day.webp?url';
+import aGold from './a-gold.webp?url';
+import aNight from './a-night.webp?url';
+import bColor from './b-color.webp?url';
+import bDay from './b-day.webp?url';
+import bGold from './b-gold.webp?url';
+import bNight from './b-night.webp?url';
+import roomUrl from './room.bin?url';
+
+/**
+ * The studio, modelled and lit in Blender (art/room). Colour and light are stored apart, so walls and
+ * wood can be recoloured, and light is stored for three times of day that the clock blends between.
+ */
+
+const ATLAS = { a: [aColor, aDay, aGold, aNight], b: [bColor, bDay, bGold, bNight] };
+
+/** What can be recoloured. The empty string is everything that keeps its own colour. */
+export type Tint = '' | 'wood' | 'wall' | 'side' | 'shade' | 'bulb' | 'fairy';
+interface PartInfo {
+	group: string;
+	tint: Tint;
+	atlas: 'a' | 'b' | null;
+	vertices: number;
+	count: number;
+	wide: boolean;
+	position: number;
+	index: number;
+	uv?: number;
+	/** Colour, then light for each time. */
+	colors?: number[];
+}
+export interface StudioPart {
+	group: string;
+	tint: Tint;
+	mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+}
+export interface Studio {
+	parts: StudioPart[];
+	/** Strength of the stored day, golden hour and night light. */
+	mix: THREE.Vector3;
+	dispose(): void;
+}
+
+/** Colours the room was baked with; a chosen colour is applied relative to these. */
+export const BAKED = { wood: '#d9b07c', wall: '#efe4cf', side: '#c4cda8', shade: '#f3d9a4' } as const;
+
+const VERTEX = `
+	varying vec3 vWorld;
+	#ifdef ATLAS
+		varying vec2 vAt;
+	#else
+		attribute vec3 tone, lightDay, lightGold, lightNight;
+		uniform vec3 mixOf;
+		varying vec3 vTone, vLight;
+	#endif
+	void main() {
+		#ifdef ATLAS
+			vAt = uv;
+		#else
+			vTone = pow(tone, vec3(2.2));
+			vLight = lightDay * lightDay * mixOf.x + lightGold * lightGold * mixOf.y + lightNight * lightNight * mixOf.z;
+		#endif
+		vec4 world = modelMatrix * vec4(position, 1.0);
+		vWorld = world.xyz;
+		gl_Position = projectionMatrix * viewMatrix * world;
+	}`;
+const FRAGMENT = `
+	uniform vec3 tint, glow;
+	uniform float power;
+	varying vec3 vWorld;
+	#ifdef ATLAS
+		uniform sampler2D tones, day, gold, night;
+		uniform vec3 mixOf;
+		varying vec2 vAt;
+		vec3 stored(sampler2D t) { vec3 v = texture2D(t, vAt).rgb; return v * v; }
+	#else
+		varying vec3 vTone, vLight;
+	#endif
+	#ifdef PAPER
+		uniform sampler2D paper;
+	#endif
+	void main() {
+		#ifdef ATLAS
+			vec3 tone = texture2D(tones, vAt).rgb;
+			vec3 light = stored(day) * mixOf.x + stored(gold) * mixOf.y + stored(night) * mixOf.z;
+		#else
+			vec3 tone = vTone;
+			vec3 light = vLight;
+		#endif
+		vec3 color = tint;
+		#ifdef PAPER
+			color *= texture2D(paper, vWorld.xy / 14.0).rgb;
+		#endif
+		gl_FragColor = vec4(tone * color * light * power + (gl_FrontFacing ? glow : glow * 2.2), 1.0);
+		#include <tonemapping_fragment>
+		#include <colorspace_fragment>
+	}`;
+
+async function picture(url: string, color: boolean): Promise<THREE.Texture> {
+	const t = await new THREE.TextureLoader().loadAsync(url);
+	t.flipY = false;
+	t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+	t.anisotropy = color ? 8 : 2;
+	return t;
+}
+
+/** Brightness that matches the approved pictures of the room. */
+const EXPOSURE = 1.6;
+
+export async function loadStudio(): Promise<Studio> {
+	const [packed, a, b] = await Promise.all([
+		fetch(roomUrl).then((r) => {
+			if (!r.ok) throw new Error(`room ${r.status}`);
+			return r.arrayBuffer();
+		}),
+		Promise.all(ATLAS.a.map((url, i) => picture(url, i === 0))),
+		Promise.all(ATLAS.b.map((url, i) => picture(url, i === 0)))
+	]);
+	const bytes = new Uint8Array(packed);
+	// Some servers unpack gzip on the way; then it arrives ready to read.
+	const data = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
+	const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+	const length = new DataView(buffer).getUint32(0, true);
+	const info = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as {
+		origin: [number, number, number];
+		span: number;
+		limit: number;
+		parts: PartInfo[];
+	};
+	const start = 4 + length;
+	const mix = new THREE.Vector3(1, 0, 0);
+	const shared = { mixOf: { value: mix }, power: { value: info.limit * EXPOSURE } };
+	const atlases = { a, b };
+
+	const parts = info.parts.map((p): StudioPart => {
+		const g = new THREE.BufferGeometry();
+		g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Uint16Array(buffer, start + p.position, p.vertices * 4), 4), 3, 0, true));
+		const Index = p.wide ? Uint32Array : Uint16Array;
+		g.setIndex(new THREE.BufferAttribute(new Index(buffer, start + p.index, p.count), 1));
+		const uniforms: Record<string, THREE.IUniform> = { ...shared, tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, paper: { value: null } };
+		if (p.atlas) {
+			g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buffer, start + p.uv!, p.vertices * 2), 2, true));
+			const [tones, day, gold, night] = atlases[p.atlas];
+			Object.assign(uniforms, { tones: { value: tones }, day: { value: day }, gold: { value: gold }, night: { value: night } });
+		} else {
+			['tone', 'lightDay', 'lightGold', 'lightNight'].forEach((name, i) =>
+				g.setAttribute(name, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Uint8Array(buffer, start + p.colors![i], p.vertices * 4), 4), 3, 0, true))
+			);
+		}
+		const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: p.atlas ? { ATLAS: '' } : {}, side: THREE.DoubleSide });
+		const mesh = new THREE.Mesh(g, material);
+		mesh.position.fromArray(info.origin);
+		mesh.scale.setScalar(info.span);
+		mesh.raycast = () => {}; // taps go to the boxes and keepsakes
+		return { group: p.group, tint: p.tint, mesh };
+	});
+	return {
+		parts,
+		mix,
+		dispose() {
+			for (const { mesh } of parts) {
+				mesh.geometry.dispose();
+				mesh.material.dispose();
+			}
+			for (const t of [...a, ...b]) t.dispose();
+		}
+	};
+}
+
+/** The colour to multiply a baked colour by, so that it comes out as `wanted`. */
+export function relativeTint(wanted: string, baked: string, out = new THREE.Color()): THREE.Color {
+	const from = new THREE.Color(baked);
+	out.set(wanted);
+	return out.setRGB(out.r / from.r, out.g / from.g, out.b / from.b);
+}

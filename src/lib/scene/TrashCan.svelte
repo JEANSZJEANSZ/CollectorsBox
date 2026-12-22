@@ -1,12 +1,16 @@
 <script lang="ts">
 	import { T, useTask, useThrelte } from '@threlte/core';
 	import * as THREE from 'three';
+	import { onDestroy } from 'svelte';
 	import { TRASH_POS } from './constants';
 	import { useInteraction } from './interaction';
+	import { glowTexture } from './props/surfaces';
 
 	let { hot, onopen }: { hot: boolean; onopen: () => void } = $props();
 	const { camera, canvas } = useThrelte();
 	const interaction = useInteraction();
+	const soft = glowTexture();
+	onDestroy(() => soft.dispose());
 	const top = new THREE.Vector3();
 	const side = new THREE.Vector3();
 
@@ -27,16 +31,21 @@
 </script>
 
 <T.Group position={TRASH_POS} scale={hot ? 1.1 : 1} onclick={onopen}>
+	<!-- soft shadow where it stands -->
+	<T.Mesh position={[0, 0.5, 0]} rotation.x={-Math.PI / 2} raycast={() => {}}>
+		<T.PlaneGeometry args={[54, 54]} />
+		<T.MeshBasicMaterial map={soft} color="#2a1408" opacity={0.8} transparent depthWrite={false} />
+	</T.Mesh>
 	<T.Mesh position={[0, 17, 0]} castShadow receiveShadow>
 		<T.CylinderGeometry args={[14, 11.5, 34, 14, 1, true]} />
-		<T.MeshStandardMaterial color="#7e8f96" roughness={0.6} side={2} />
+		<T.MeshStandardMaterial color="#c39058" roughness={0.6} side={2} />
 	</T.Mesh>
 	<T.Mesh position={[0, 0.3, 0]}>
 		<T.CylinderGeometry args={[11.5, 11.5, 0.6, 14]} />
-		<T.MeshStandardMaterial color="#5d6c72" />
+		<T.MeshStandardMaterial color="#8a5f38" />
 	</T.Mesh>
 	<T.Mesh position={[0, 34, 0]} rotation.x={Math.PI / 2}>
 		<T.TorusGeometry args={[14, 1, 6, 16]} />
-		<T.MeshStandardMaterial color={hot ? '#ffd27a' : '#98a8ae'} emissive={hot ? '#ffb040' : '#000000'} emissiveIntensity={0.5} />
+		<T.MeshStandardMaterial color={hot ? '#ffd27a' : '#a87440'} emissive={hot ? '#ffb040' : '#000000'} emissiveIntensity={0.5} />
 	</T.Mesh>
 </T.Group>

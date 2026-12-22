@@ -30,6 +30,7 @@ test('installable, opens offline, queues a capture, and never stores friends\' i
 	await ctx.setOffline(true);
 	await page.reload();
 	await expect(page.locator('canvas')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Tap to sit at the desk' })).toBeVisible({ timeout: 30_000 }); // the room came from the cache
 
 	// Capture offline: queued on the phone.
 	await page.getByRole('button', { name: /Snap something/ }).click();
