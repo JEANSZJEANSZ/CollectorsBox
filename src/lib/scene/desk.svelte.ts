@@ -5,6 +5,8 @@ export class DeskStore {
 	items = $state<ItemDTO[]>([]);
 	year = $state(new Date().getFullYear());
 	openMonth = $state<string | null>(null);
+	/** The latest saved keepsake, for the save moment. `n` goes up with every save. */
+	celebration = $state.raw<{ item: ItemDTO; n: number } | null>(null);
 	readOnly: boolean;
 
 	#now: () => number;
@@ -96,6 +98,11 @@ export class DeskStore {
 
 	addItem(item: ItemDTO) {
 		this.items = [...this.items.filter((i) => i.id !== item.id), { ...item, location: 'box', pos: null, rot: null }];
+	}
+	/** A keepsake was just saved: file it in its box and play the save moment. */
+	celebrate(item: ItemDTO) {
+		this.addItem(item);
+		this.celebration = { item, n: (this.celebration?.n ?? 0) + 1 };
 	}
 	removeItem(id: string) {
 		this.items = this.items.filter((i) => i.id !== id);

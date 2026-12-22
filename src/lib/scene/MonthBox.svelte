@@ -13,8 +13,9 @@
 		slot,
 		hasItems,
 		open,
+		celebrating = 0,
 		onpress
-	}: { monthKey: string; color: string; slot: Vec3; hasItems: boolean; open: boolean; onpress: () => void } = $props();
+	}: { monthKey: string; color: string; slot: Vec3; hasItems: boolean; open: boolean; /** Changes to a new non-zero number each time a keepsake is saved into this box. */ celebrating?: number; onpress: () => void } = $props();
 
 	const W = 16;
 	const H = 12;

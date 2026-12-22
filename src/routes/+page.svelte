@@ -4,6 +4,7 @@
 	import { onMount, untrack } from 'svelte';
 	import CaptureFlow from '#lib/capture/ui/CaptureFlow.svelte';
 	import { startQueueSync } from '#lib/offline/queue';
+	import DecorPanel from '#lib/scene/DecorPanel.svelte';
 	import { DeskStore } from '#lib/scene/desk.svelte.ts';
 	import InspectView from '#lib/scene/InspectView.svelte';
 	import { createLayoutSaver } from '#lib/scene/layoutSaver';
@@ -16,6 +17,9 @@
 	const store = new DeskStore(untrack(() => data.items), { readOnly: false });
 	const saver = createLayoutSaver({ drain: () => store.pendingUpdates() });
 	let streak = $state(untrack(() => data.streak));
+
+	let decor = $state.raw(untrack(() => data.decor));
+	let decorating = $state(false);
 
 	let capturing = $state(false);
 	let inspecting = $state<ItemDTO | null>(null);
@@ -69,7 +73,7 @@
 			say("Saved on your phone. It'll upload when you're back online.", undefined, 5000);
 			return;
 		}
-		store.addItem(r);
+		store.celebrate(r);
 		const month = new Date(`${r.monthKey}-01T00:00:00`).toLocaleString('en', { month: 'long' });
 		say(`Saved to ${month} box ✨`);
 		void refreshStreak();
@@ -116,6 +120,7 @@
 {:then { default: Scene }}
 	<Scene
 		{store}
+		{decor}
 		{saver}
 		streak={streak.current}
 		onInspect={(i: ItemDTO) => (inspecting = i)}
@@ -165,6 +170,9 @@
 {/if}
 {#if trashOpen}
 	<TrashPanel onclose={() => (trashOpen = false)} onrestore={(i) => store.addItem(i)} />
+{/if}
+{#if decorating}
+	<DecorPanel {decor} onchange={(d) => (decor = d)} onclose={() => (decorating = false)} />
 {/if}
 {#if capturing}<CaptureFlow onsaved={saved} onclose={() => (capturing = false)} />{/if}
 {#if toast}

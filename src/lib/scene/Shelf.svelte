@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { T } from '@threlte/core';
+	import { BOX_SETS, WOODS, type Decor } from '#lib/shared/decor';
 	import type { DeskStore } from './desk.svelte';
 	import { monthKeys } from './constants';
 	import MonthBox from './MonthBox.svelte';
 
-	let { store, onopen }: { store: DeskStore; onopen: (monthKey: string) => void } = $props();
+	let { store, decor, onopen }: { store: DeskStore; decor: Decor; onopen: (monthKey: string) => void } = $props();
 
 	const Z = -86;
-	const COLORS = ['#e8b4a0', '#f0c987', '#c6d89a', '#9fcfc0', '#a7c4e8', '#c4b2e6', '#eaa7c0', '#f2b27d', '#d9c36f', '#a9d1a0', '#8fb8d6', '#e48f84'];
 	const ROW_Y = [50, 22]; // plank tops: January–June on top, July–December below
 	const keys = $derived(monthKeys(store.year));
 	const has = $derived(store.monthsWithItems(store.year));
@@ -21,22 +21,23 @@
 {#each ROW_Y as y}
 	<T.Mesh position={[0, y - 1, Z]} castShadow receiveShadow>
 		<T.BoxGeometry args={[118, 2, 22]} />
-		<T.MeshStandardMaterial color="#7d5a3e" roughness={0.85} />
+		<T.MeshStandardMaterial color={WOODS[decor.wood].shelf} roughness={0.85} />
 	</T.Mesh>
 {/each}
 {#each [-59, 59] as x}
 	<T.Mesh position={[x, 28, Z]} castShadow>
 		<T.BoxGeometry args={[2, 40, 22]} />
-		<T.MeshStandardMaterial color="#6f4f36" roughness={0.85} />
+		<T.MeshStandardMaterial color={WOODS[decor.wood].shelfSide} roughness={0.85} />
 	</T.Mesh>
 {/each}
 {#each keys as key, i (key)}
 	<MonthBox
 		monthKey={key}
-		color={COLORS[i]}
+		color={BOX_SETS[decor.boxes].colors[i]}
 		slot={slot(i)}
 		hasItems={has.has(key)}
 		open={store.openMonth === key}
+		celebrating={store.celebration?.item.monthKey === key ? store.celebration.n : 0}
 		onpress={() => has.has(key) && onopen(key)}
 	/>
 {/each}

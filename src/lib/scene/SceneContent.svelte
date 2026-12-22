@@ -2,20 +2,27 @@
 	import { interactivity } from '@threlte/extras';
 	import { World } from '@threlte/rapier';
 	import type { ItemDTO } from '#lib/shared/types';
+	import type { Decor } from '#lib/shared/decor';
+	import { AmbienceClock, provideAmbience } from './ambience.svelte.ts';
 	import CameraRig from './CameraRig.svelte';
-	import DeskCorner from './DeskCorner.svelte';
 	import DragController from './DragController.svelte';
+	import Furniture from './Furniture.svelte';
 	import ItemBody from './ItemBody.svelte';
+	import Lights from './Lights.svelte';
 	import PhysicsTune from './PhysicsTune.svelte';
+	import Room from './Room.svelte';
+	import SaveCelebration from './SaveCelebration.svelte';
 	import Shelf from './Shelf.svelte';
 	import StreakCalendar from './StreakCalendar.svelte';
 	import TrashCan from './TrashCan.svelte';
+	import Window from './Window.svelte';
 	import { GRAVITY } from './constants';
 	import type { DeskStore } from './desk.svelte';
 	import { Interaction, provideInteraction } from './interaction';
 
 	let {
 		store,
+		decor,
 		streak,
 		onrest,
 		onopenbox,
@@ -25,6 +32,7 @@
 		oncalendar
 	}: {
 		store: DeskStore;
+		decor: Decor;
 		streak: number;
 		onrest: () => void;
 		onopenbox: (monthKey: string) => void;
@@ -35,6 +43,7 @@
 	} = $props();
 
 	interactivity();
+	provideAmbience(new AmbienceClock());
 	const interaction = new Interaction();
 	provideInteraction(interaction);
 	$effect(() => {
@@ -45,10 +54,14 @@
 
 <CameraRig />
 <DragController />
+<Lights />
+<Room {decor} />
+<Window />
 <World gravity={GRAVITY}>
 	<PhysicsTune />
-	<DeskCorner />
-	<Shelf {store} onopen={onopenbox} />
+	<Furniture {decor} />
+	<Shelf {store} {decor} onopen={onopenbox} />
+	<SaveCelebration {store} />
 	<StreakCalendar {streak} onpress={oncalendar} />
 	{#if !store.readOnly}
 		<TrashCan hot={trashHot} onopen={ontrashopen} />

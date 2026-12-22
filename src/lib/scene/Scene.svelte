@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Canvas } from '@threlte/core';
 	import type { ItemDTO } from '#lib/shared/types';
+	import { DEFAULT_DECOR, type Decor } from '#lib/shared/decor';
 	import { boxLabel, monthKeys } from './constants';
 	import type { DeskStore } from './desk.svelte';
 	import type { LayoutSaver } from './layoutSaver';
@@ -8,6 +9,7 @@
 
 	let {
 		store,
+		decor = DEFAULT_DECOR,
 		saver,
 		streak,
 		onInspect,
@@ -17,6 +19,7 @@
 		ontoast
 	}: {
 		store: DeskStore;
+		decor?: Decor;
 		saver: LayoutSaver | null;
 		streak: number;
 		onInspect: (item: ItemDTO) => void;
@@ -43,6 +46,7 @@
 	<Canvas dpr={[1, 2]} shadows>
 		<SceneContent
 			{store}
+			{decor}
 			{streak}
 			onrest={() => saver?.schedule()}
 			onopenbox={openBox}
