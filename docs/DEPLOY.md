@@ -58,6 +58,8 @@ npx wrangler secret put OWNER_EMAIL
 
 ## 6. Create the tables
 
+`npm run deploy` applies any new migrations by itself, so you only need this to run them on their own:
+
 ```
 npm run db:migrate:remote
 ```
@@ -77,7 +79,7 @@ Open your address, sign in with Google as the owner, then open **Friends** (top 
 | `npm run dev` | Local development (uses `.dev.vars` and a local database) |
 | `npm run db:migrate:local` | Apply migrations to the local database |
 | `npm run db:migrate:remote` | Apply migrations to the live database |
-| `npm run deploy` | Build and publish |
+| `npm run deploy` | Build, apply new migrations to the live database, and publish |
 | `npm test` | Unit and server tests |
 | `npm run test:e2e` | Browser tests against the dev server |
 | `npm run test:pwa` | Installability and offline tests against a production build |
@@ -89,6 +91,7 @@ Open your address, sign in with Google as the owner, then open **Friends** (top 
 - [ ] `https://<your-address>/login/dev?as=x` answers **404**.
 - [ ] Snap a keepsake, save it, and see it in the right month box. The streak shows 1.
 - [ ] Open the box, move an item, reload: it stays where you left it.
+- [ ] Tap the brush, change the wall and add an extra, tap Done, reload: it is still there.
 - [ ] Drag an item to the trash can, then Undo.
 - [ ] Create an invite, open it in a private window with a second Google account, and see each other on the Friends page.
 - [ ] On a phone, "Add to Home Screen" offers to install it. After one visit, turn on airplane mode: the desk still opens.

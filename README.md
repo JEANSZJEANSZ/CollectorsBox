@@ -9,6 +9,8 @@ Live at **[collectors-box.marqotone.space](https://collectors-box.marqotone.spac
 - **Snap and keep.** Take a photo or pick one from your gallery. Crop it flat as a card, or cut the object out of its background right in the browser, then blur anything private. You can also add the back side.
 - **A desk with physics.** Keepsakes are 3D objects you can drag, drop and inspect up close. Wherever you leave them, the desk remembers.
 - **Monthly boxes.** Each month's things go in a labelled box on the shelf. Open a box to spread it out, put it back, tidy up, and switch between years.
+- **Make it your own.** Pick the wall, wood, box colours, lamp and plant, and add extras like a rug, fairy lights or a sleeping cat. Friends see it when they visit.
+- **Light that follows your clock.** Bright mornings, golden afternoons, and a lamp-lit desk at night.
 - **Daily streak.** A little desk calendar counts the days in a row you've added something.
 - **Friends.** Invite people with a link and visit their desks read only. Private items stay private.
 - **Trash with second chances.** Drop something in the bin to delete it, and restore it any time within 30 days.
@@ -53,7 +55,7 @@ With `DEV_LOGIN=1` in `.dev.vars`, you can sign in locally without Google. This 
 | `npm run test:pwa` | Offline and service worker test against the production preview |
 | `npm run db:migrate:local` | Apply D1 migrations locally |
 | `npm run db:migrate:remote` | Apply D1 migrations to the deployed database |
-| `npm run deploy` | Build and deploy to Cloudflare |
+| `npm run deploy` | Build, migrate the live database and deploy to Cloudflare |
 
 ## Project layout
 
