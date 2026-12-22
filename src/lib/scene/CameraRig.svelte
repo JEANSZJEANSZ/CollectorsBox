@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { T, useTask, useThrelte } from '@threlte/core';
 	import { onMount } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import * as THREE from 'three';
 	import { useInteraction } from './interaction';
+	import { askForTilt, createTilt, MAX_PITCH, MAX_YAW } from './tilt';
 
-	const { size } = useThrelte();
+	const { size, canvas } = useThrelte();
 	const interaction = useInteraction();
 	const FOV = 42;
 	const TARGET = new THREE.Vector3(0, 18, -14);
 	const ELEVATION = THREE.MathUtils.degToRad(48);
-	const MAX_YAW = THREE.MathUtils.degToRad(6);
-	const MAX_PITCH = THREE.MathUtils.degToRad(3);
 
 	let cam: THREE.PerspectiveCamera | undefined = $state();
 	let yaw = 0;
@@ -33,17 +33,40 @@
 			yawTarget = 0;
 			pitchTarget = 0;
 		};
+		const tilt = createTilt();
 		const onorient = (e: DeviceOrientationEvent) => {
-			if (drag || e.gamma == null || e.beta == null) return;
-			yawTarget = THREE.MathUtils.clamp(e.gamma * 0.002, -MAX_YAW, MAX_YAW);
-			pitchTarget = THREE.MathUtils.clamp((e.beta - 50) * 0.0015, -MAX_PITCH, MAX_PITCH);
+			if (drag || prefersReducedMotion.current || e.gamma == null || e.beta == null) return;
+			({ yaw: yawTarget, pitch: pitchTarget } = tilt.read(e.beta, e.gamma));
 		};
+		// Picked up again, probably at another angle.
+		const onvisible = () => tilt.reset();
+		// A tap ends in a click; a drag across the desk doesn't, so this never interrupts one.
+		const ontap = async () => {
+			if (prefersReducedMotion.current) return;
+			const api = typeof DeviceOrientationEvent === 'undefined' ? undefined : DeviceOrientationEvent;
+			let store: Storage;
+			try {
+				store = localStorage;
+			} catch {
+				return;
+			}
+			if (!(await askForTilt(api, store))) return;
+			// Listen afresh: a listener added before the yes may never be called.
+			window.removeEventListener('deviceorientation', onorient);
+			if (alive) window.addEventListener('deviceorientation', onorient);
+		};
+		let alive = true;
 		window.addEventListener('pointerdown', ondown);
 		window.addEventListener('pointermove', onmove);
 		window.addEventListener('pointerup', onup);
 		window.addEventListener('pointercancel', onup);
 		window.addEventListener('deviceorientation', onorient);
+		document.addEventListener('visibilitychange', onvisible);
+		canvas.addEventListener('click', ontap);
 		return () => {
+			alive = false;
+			document.removeEventListener('visibilitychange', onvisible);
+			canvas.removeEventListener('click', ontap);
 			window.removeEventListener('pointerdown', ondown);
 			window.removeEventListener('pointermove', onmove);
 			window.removeEventListener('pointerup', onup);

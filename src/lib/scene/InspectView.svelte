@@ -79,7 +79,7 @@
 	<div class="card">
 		{#if editing}
 			<label>Title <input bind:value={title} maxlength="80" /></label>
-			<label>Note <textarea bind:value={note} maxlength="500" rows="2"></textarea></label>
+			<label>Note <textarea bind:value={note} maxlength="1000" rows="2"></textarea></label>
 			<label>Date <input type="date" bind:value={date} /></label>
 			<label>Kind of memory
 				<select bind:value={tag}>{#each TAGS as t}<option value={t}>{t}</option>{/each}</select>
@@ -93,7 +93,7 @@
 		{:else}
 			<small>{pretty} · {item.tag}{item.isPrivate ? ' · only me' : ''}</small>
 			<h2>{item.title ?? 'Untitled'}</h2>
-			{#if item.note}<p>{item.note}</p>{/if}
+			{#if item.note}<p class="note">{item.note}</p>{/if}
 			{#if owner}<button class="ghost" onclick={() => (editing = true)}>Edit</button>{/if}
 		{/if}
 	</div>
@@ -106,6 +106,7 @@
 	.card { padding: 1rem 1.25rem 1.5rem; display: grid; gap: 0.4rem; max-width: 32rem; width: 100%; margin: 0 auto; box-sizing: border-box; }
 	h2 { margin: 0; font-size: 1.25rem; }
 	p { margin: 0; opacity: 0.9; }
+	.note { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; }
 	label { display: grid; gap: 0.2rem; font-size: 0.85rem; }
 	.row { display: flex; gap: 0.5rem; align-items: center; }
 	input, textarea, select { font: inherit; padding: 0.4rem; border-radius: 0.4rem; border: 1px solid #b8a68a; background: #fbf4e4; color: #3a2a20; }

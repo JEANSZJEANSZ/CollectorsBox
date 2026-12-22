@@ -103,4 +103,28 @@ describe('DeskStore', () => {
 		s.removeItem('a');
 		expect(s.items).toHaveLength(0);
 	});
+	it('celebrate files the item, shows its year and numbers every save', () => {
+		const s = store([]);
+		s.year = 2026;
+		s.celebrate(item('a', { itemDate: '2024-03-01', monthKey: '2024-03' }));
+		expect(s.year).toBe(2024);
+		expect(s.boxItems('2024-03')).toHaveLength(1);
+		const first = s.celebration!.n;
+		s.celebrate(item('b'));
+		expect(s.year).toBe(2026);
+		expect(s.celebration!.n).toBeGreaterThan(first);
+	});
+	it('a finished celebration does not replay, end a newer one, or reuse its number', () => {
+		const s = store([]);
+		s.celebrate(item('a'));
+		const first = s.celebration!.n;
+		s.celebrate(item('b'));
+		s.endCelebration(first);
+		expect(s.celebration!.item.id).toBe('b');
+		const second = s.celebration!.n;
+		s.endCelebration(second);
+		expect(s.celebration).toBeNull();
+		s.celebrate(item('c'));
+		expect(s.celebration!.n).toBeGreaterThan(second);
+	});
 });

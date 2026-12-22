@@ -9,7 +9,7 @@
 	import { outputSize, warpQuad, type Pixels } from '../warp';
 	import { bitmapToPixels } from '../pixels';
 	import { fitBack } from '../fitBack';
-	import { enqueueItem, flushQueue } from '#lib/offline/queue';
+	import { enqueueItem, failedItems, flushQueue } from '#lib/offline/queue';
 	import type { ItemDTO, Kind, NewItemMeta } from '#lib/shared/types';
 	import BackStep from './BackStep.svelte';
 	import BlurStep from './BlurStep.svelte';
@@ -21,7 +21,7 @@
 	let {
 		onsaved,
 		onclose
-	}: { onsaved: (r: ItemDTO | { queued: true; meta: NewItemMeta }) => void; onclose: () => void } = $props();
+	}: { onsaved: (r: ItemDTO | { queued: true; meta: NewItemMeta } | { rejected: true; meta: NewItemMeta }) => void; onclose: () => void } = $props();
 
 	type Step = 'camera' | 'crop' | 'cutout' | 'blur' | 'back' | 'details';
 	let step = $state<Step>('camera');
@@ -97,7 +97,9 @@
 			await enqueueItem({ meta, files });
 			const { uploaded } = await flushQueue();
 			const saved = uploaded.find((i) => i.id === meta.id);
-			onsaved(saved ?? { queued: true, meta });
+			if (saved) return onsaved(saved);
+			const rejected = (await failedItems()).some((e) => e.meta.id === meta.id);
+			onsaved(rejected ? { rejected: true, meta } : { queued: true, meta });
 		} catch (e) {
 			error = e instanceof CaptureError ? e.message : 'Something went wrong saving. Please try again.';
 			saving = false;

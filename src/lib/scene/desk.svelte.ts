@@ -11,6 +11,7 @@ export class DeskStore {
 
 	#now: () => number;
 	#pending = new Map<string, LayoutUpdate>();
+	#celebrations = 0;
 
 	constructor(items: ItemDTO[], opts: { readOnly: boolean; now?: () => number }) {
 		this.items = items;
@@ -102,7 +103,12 @@ export class DeskStore {
 	/** A keepsake was just saved: file it in its box and play the save moment. */
 	celebrate(item: ItemDTO) {
 		this.addItem(item);
-		this.celebration = { item, n: (this.celebration?.n ?? 0) + 1 };
+		this.year = Number(item.monthKey.slice(0, 4)); // its box has to be on the shelf
+		this.celebration = { item, n: ++this.#celebrations };
+	}
+	/** The save moment `n` is over; without this it would replay when its box is shown again. */
+	endCelebration(n: number) {
+		if (this.celebration?.n === n) this.celebration = null;
 	}
 	removeItem(id: string) {
 		this.items = this.items.filter((i) => i.id !== id);
