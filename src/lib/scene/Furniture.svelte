@@ -27,7 +27,8 @@
 		<T.MeshStandardMaterial color={wood.legs} roughness={0.8} />
 	</T.Mesh>
 {/each}
-<T.Group position={[0, -5, 0]}><Collider shape="cuboid" args={[DESK_W / 2, 5, DESK_D / 2]} friction={0.7} restitution={0.05} /></T.Group>
+<!-- thicker than it looks, so anything that sinks in is pushed back up, never out of the bottom -->
+<T.Group position={[0, -20, 0]}><Collider shape="cuboid" args={[DESK_W / 2, 20, DESK_D / 2]} friction={0.7} restitution={0.05} /></T.Group>
 <!-- invisible walls -->
 <T.Group position={[0, WALL_H / 2, -DESK_D / 2 - 1]}><Collider shape="cuboid" args={[DESK_W / 2 + 2, WALL_H / 2, 1]} /></T.Group>
 <T.Group position={[0, WALL_H / 2, DESK_D / 2 + 1]}><Collider shape="cuboid" args={[DESK_W / 2 + 2, WALL_H / 2, 1]} /></T.Group>

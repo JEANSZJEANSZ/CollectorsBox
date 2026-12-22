@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dev } from '$app/env';
 	import { T, useTask } from '@threlte/core';
 	import { Collider, RigidBody } from '@threlte/rapier';
 	import { RigidBodyType, type RigidBody as RapierBody } from '@dimforge/rapier3d-compat';
@@ -74,6 +75,7 @@
 
 	function created(rb: RapierBody) {
 		body = rb;
+		if (dev) ((window as unknown as { __cbBodies?: Map<string, RapierBody> }).__cbBodies ??= new Map()).set(item.id, rb); // read by e2e tests
 		if (init.saved) rb.sleep();
 	}
 

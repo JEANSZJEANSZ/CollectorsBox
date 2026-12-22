@@ -57,7 +57,8 @@
 <Lights />
 <Room {decor} />
 <Window />
-<World gravity={GRAVITY}>
+<!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->
+<World gravity={GRAVITY} framerate={60}>
 	<PhysicsTune />
 	<Furniture {decor} />
 	<Shelf {store} {decor} onopen={onopenbox} />
