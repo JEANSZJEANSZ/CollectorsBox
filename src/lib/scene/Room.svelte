@@ -6,15 +6,18 @@
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import type { PaintView } from '#lib/paint/wall';
 	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
-	import { PIECES, PIECE_IDS, places, pose, type PieceId } from '#lib/shared/pieces';
+	import { PIECES, PIECE_IDS, pieceOf, places, pose, type FurnitureId, type PieceId } from '#lib/shared/pieces';
+	import type { ScanFiles } from '#lib/scan/ScanFiles';
+	import ScanPieces from '#lib/scan/ScanPieces.svelte';
 	import { useAmbience } from './ambience.svelte.ts';
+	import { newHolder, type Holders } from './holder';
 	import Glow from './props/Glow.svelte';
 	import WallClock from './props/WallClock.svelte';
 	import { wallpaper } from './props/wallpaper';
 	import SkyPane from './SkyPane.svelte';
 	import { BAKED, loadStudio, PaintLayer, relativeTint, type Studio } from './room/studio';
 
-	let { decor, paint, arrange, onready, onfail }: { decor: Decor; paint?: PaintView; arrange?: Arranger; onready: () => void; onfail: () => void } = $props();
+	let { decor, paint, arrange, scans, onready, onfail }: { decor: Decor; paint?: PaintView; arrange?: Arranger; scans?: ScanFiles; onready: () => void; onfail: () => void } = $props();
 	const ambience = useAmbience();
 	const { scene, invalidate } = useThrelte();
 	const a = $derived(ambience.current);
@@ -44,27 +47,14 @@
 	/** Where everything is now; a piece being dragged is under the finger. */
 	const now = $derived(arrange?.on ? arrange.places : places(decor));
 
-	/** One movable piece: the holder stands at its spot, the body is what lifts and sways when it is picked up. */
-	interface Holder {
-		id: PieceId;
-		at: THREE.Group;
-		body: THREE.Group;
-		shadows: { group: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }[];
-		lift: number;
-		/** Seconds since it was put down, for the small bounce. */
-		landed: number;
-		/** False until it has been put somewhere, so nothing flies in from the middle of the room. */
-		settled: boolean;
-	}
-	const holders = new Map<PieceId, Holder>();
-	const holderOf = (group: string): PieceId | null => (group === 'cat' ? 'chair' : group.startsWith('plant-') ? 'plant' : group in PIECES ? (group as PieceId) : null);
+	/** The furniture, and every scan while it is in the room. */
+	const holders: Holders = new Map();
+	const holderOf = (group: string): FurnitureId | null => (group === 'cat' ? 'chair' : group.startsWith('plant-') ? 'plant' : group in PIECES ? (group as FurnitureId) : null);
 	const SHADOW = 0.75;
 
 	function build(s: Studio) {
 		for (const id of PIECE_IDS) {
-			const holder: Holder = { id, at: new THREE.Group(), body: new THREE.Group(), shadows: [], lift: 0, landed: 9, settled: false };
-			holder.at.add(holder.body);
-			holders.set(id, holder);
+			holders.set(id, newHolder(id));
 		}
 		for (const [group, [x, y, z]] of Object.entries(s.anchors)) {
 			const id = holderOf(group)!;
@@ -133,7 +123,7 @@
 			} else if (tint === 'bulb') uniforms.glow.value.set('#ffd9a0').multiplyScalar(0.3 + a.lampGlow);
 			else if (tint === 'fairy') uniforms.glow.value.set('#ffce85').multiplyScalar(0.55 + a.lampGlow * 0.7);
 		}
-		for (const { shadows } of holders.values()) for (const { group, mesh } of shadows) mesh.visible = shown(group);
+		for (const id of PIECE_IDS) for (const { group, mesh } of holders.get(id)!.shadows) mesh.visible = shown(group);
 		invalidate();
 	});
 
@@ -194,7 +184,8 @@
 		for (const holder of holders.values()) {
 			const { id, at, body } = holder;
 			const spot = now[id];
-			if (!spot) {
+			const kind = pieceOf(id, decor.scans)?.kind;
+			if (!spot || !kind) {
 				at.visible = false;
 				holder.settled = false;
 				continue;
@@ -219,7 +210,7 @@
 			holder.lift += ((held ? LIFT : 0) - was) * (1 - Math.exp(-step * 13));
 			if (was > 0.8 && holder.lift <= 0.8 && !held) holder.landed = 0;
 			holder.landed += step;
-			const wall = PIECES[id].kind === 'wall';
+			const wall = kind === 'wall';
 			body.position.set(0, wall ? 0 : holder.lift, wall ? holder.lift : 0);
 			// Weight: it leans back against the way it is pulled, and gives a little when it lands.
 			const lean = (v: number) => THREE.MathUtils.clamp(v / Math.max(step, 0.001) / 900, -0.14, 0.14);
@@ -229,7 +220,7 @@
 			body.rotation.z += (lean(lx) - body.rotation.z) * sway;
 			body.rotation.x += (lean(-lz) - body.rotation.x) * sway;
 			const give = calm || holder.landed > 0.5 ? 0 : Math.sin(holder.landed * 22) * Math.exp(-holder.landed * 9) * 0.05;
-			if (!wall && PIECES[id].kind !== 'beam') body.scale.set(1 + give * 0.5, 1 - give, 1 + give * 0.5);
+			if (!wall && kind !== 'beam') body.scale.set(1 + give * 0.5, 1 - give, 1 + give * 0.5);
 
 			for (const { mesh } of holder.shadows) {
 				const high = holder.lift / LIFT;
@@ -255,9 +246,10 @@
 	{#each studio.parts.filter((p) => !p.mesh.parent) as { mesh } (mesh.uuid)}
 		<T is={mesh} dispose={false} />
 	{/each}
-	{#each [...holders.values()] as { id, at } (id)}
-		<T is={at} dispose={false} />
+	{#each PIECE_IDS as id (id)}
+		<T is={holders.get(id)!.at} dispose={false} />
 	{/each}
+	{#if scans}<ScanPieces scans={decor.scans} files={scans} {holders} {arrange} />{/if}
 	<SkyPane />
 	<Glow position={[34, 29, -24]} size={95} color="#ffa24d" strength={a.lampGlow * 0.42} />
 	{#if clock}<T.Group attach={onto(clock.body)}><WallClock /></T.Group>{/if}

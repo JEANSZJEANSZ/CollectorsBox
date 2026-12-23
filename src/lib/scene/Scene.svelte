@@ -5,6 +5,7 @@
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import PieceTag from '#lib/arrange/PieceTag.svelte';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
+	import type { ScanFiles } from '#lib/scan/ScanFiles';
 	import type { ItemDTO } from '#lib/shared/types';
 	import { BACKDROPS, DEFAULT_DECOR, type Decor } from '#lib/shared/decor';
 	import { boxLabel, monthKeys } from './constants';
@@ -22,6 +23,7 @@
 		cover = 0,
 		paint,
 		arrange,
+		scans,
 		onInspect,
 		ontrash,
 		ontrashopen,
@@ -39,6 +41,8 @@
 		paint?: PaintSession;
 		/** Moving furniture about. */
 		arrange?: Arranger;
+		/** Where the scanned things in the room come from. */
+		scans?: ScanFiles;
 		onInspect: (item: ItemDTO) => void;
 		ontrash: (item: ItemDTO) => void;
 		ontrashopen: () => void;
@@ -83,6 +87,7 @@
 			{cover}
 			{paint}
 			{arrange}
+			{scans}
 			{surface}
 			onready={() => (room = 'ready')}
 			onfail={() => (room = 'failed')}
