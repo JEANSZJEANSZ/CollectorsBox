@@ -137,7 +137,19 @@ const props = {
 	clock: { label: 'Wall clock', place: 'wall' },
 	picture: { label: 'Pictures', place: 'wall', starter: true },
 	books: { label: 'Books', place: 'floor', starter: true },
-	cat: { label: 'Sleeping cat', place: 'floor', starter: true }
+	cat: { label: 'Sleeping cat', place: 'floor', starter: true },
+	bookshelf: { label: 'Bookshelf', place: 'floor' },
+	records: { label: 'Record player', place: 'floor' },
+	floorlamp: { label: 'Floor lamp', place: 'floor' },
+	guitar: { label: 'Guitar', place: 'floor' },
+	telescope: { label: 'Telescope', place: 'floor' },
+	cushion: { label: 'Floor cushion', place: 'floor' },
+	kilim: { label: 'Kilim rug', place: 'floor' },
+	games: { label: 'Board games', place: 'floor' },
+	teaset: { label: 'Tea set', place: 'desk' },
+	globe: { label: 'Globe', place: 'desk' },
+	terrarium: { label: 'Terrarium', place: 'desk' },
+	bunting: { label: 'Bunting', place: 'wall' }
 } satisfies Record<string, Prop>;
 
 export const WALLS: Record<keyof typeof walls, Wall> = walls;

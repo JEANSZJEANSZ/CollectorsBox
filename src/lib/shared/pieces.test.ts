@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_DECOR, normalizeDecor } from './decor';
+import { DEFAULT_DECOR, normalizeDecor, PROPS, type PropId } from './decor';
 import { basket, bringBack, makeRoom, moveTo, normalizeLayout, onTable, PIECES, PIECE_IDS, places, pose, putAway, resetPlaces, settle, SURFACE_Y, type PieceId, type Spot } from './pieces';
 
 const full = normalizeDecor({ props: ['mat', 'mug', 'candle', 'rug', 'lights', 'clock', 'picture', 'books', 'cat'] });
+/** Modelled later. They wait in the basket until somebody takes them out. */
+const LATER = ['bookshelf', 'records', 'floorlamp', 'guitar', 'telescope', 'cushion', 'kilim', 'games', 'teaset', 'globe', 'terrarium', 'bunting'] satisfies PieceId[] & PropId[];
+const everything = normalizeDecor({ props: Object.keys(PROPS) });
 const on = (on: Spot['on'], a: number, b: number, turn = 0): Spot => ({ on, a, b, turn });
 
 test('every piece starts where Blender modelled it', () => {
@@ -19,9 +22,58 @@ test('every piece starts where Blender modelled it', () => {
 	}
 });
 
-test('no piece is in the way of another at the start', () => {
-	const now = places(full);
+test('no piece is in the way of another at the start, also with everything out', () => {
+	const now = places(everything);
 	for (const id of PIECE_IDS) expect([id, settle(id, now[id]!, now)]).toEqual([id, PIECES[id].home]);
+});
+
+describe('later pieces', () => {
+	test('stay out of every room that was there before them', () => {
+		for (const room of [DEFAULT_DECOR, full, normalizeDecor({ props: ['rug', 'cat'], layout: { can: on('floor', 20, 90) } })]) {
+			const now = places(room);
+			for (const id of LATER) {
+				expect(now[id], id).toBeNull();
+				expect(basket(room)).toContain(id);
+			}
+			expect(Object.keys(room.layout).filter((id) => (LATER as string[]).includes(id))).toEqual([]);
+		}
+	});
+	test('come out at their own spot, and go back in without a trace', () => {
+		for (const id of LATER) {
+			const out = bringBack(full, id);
+			expect(places(out)[id], id).toEqual(PIECES[id].home);
+			expect(putAway(out, id)).toEqual(full);
+		}
+	});
+	test('find another spot when theirs is taken, and go home with everything else', () => {
+		for (const id of LATER) {
+			const { home, kind, flat } = PIECES[id];
+			if (flat) continue; // things may stand on it
+			const thief = ({ floor: 'can', small: 'mug', wall: 'picture-2', beam: 'can' } as const)[kind];
+			const taken = moveTo(full, thief, home);
+			const back = bringBack(taken, id);
+			const now = places(back);
+			expect(now[id], id).not.toEqual(home);
+			expect(settle(id, now[id]!, now), id).toEqual(now[id]);
+			const reset = resetPlaces(back);
+			expect(places(reset)[id]).toEqual(home);
+			expect(places(reset)[thief]).toEqual(PIECES[thief].home);
+		}
+	});
+	test('a second rug lies anywhere on the floor, on the first one too, and things stand on it', () => {
+		const now = places(everything);
+		expect(settle('kilim', on('floor', -52, 74), now)).toEqual(on('floor', -52, 74));
+		expect(settle('can', on('floor', 40, 84), { ...now, can: null })).toEqual(on('floor', 40, 84));
+		const edge = settle('kilim', on('floor', 900, 900), now)!;
+		expect(edge).toEqual(on('floor', 67, 114.5));
+		expect(settle('kilim', on('floor', 900, 900, 90), now)).toEqual(on('floor', 86.5, 95, 90));
+	});
+	test('a long piece takes less depth than width, and the other way round when turned', () => {
+		const now = places(full);
+		expect(settle('bookshelf', on('floor', 24, -100), now)!.b).toBe(-88);
+		expect(settle('bookshelf', on('floor', 0, 110, 90), { ...now, books: null })).toEqual(on('floor', 0, 110, 90));
+		expect(settle('bookshelf', on('floor', 0, 146, 90), { ...now, books: null })!.b).toBe(118.5);
+	});
 });
 
 describe('settle', () => {
@@ -52,7 +104,7 @@ describe('settle', () => {
 		expect(settle('picture-3', on('side', 0, 40), now)!.a).toBeGreaterThan(94);
 	});
 	test('never gives a spot that something is in, wherever it is wanted', () => {
-		const pieces: PieceId[] = ['chair', 'figtree', 'mug', 'picture-1', 'hanging-2', 'readings', 'sill-4'];
+		const pieces: PieceId[] = ['chair', 'figtree', 'mug', 'picture-1', 'hanging-2', 'readings', 'sill-4', 'bookshelf', 'terrarium', 'bunting'];
 		for (const id of pieces)
 			for (const surface of ['floor', 'desk', 'sill', 'table', 'back', 'side', 'beam'] as const)
 				for (let i = 0; i < 120; i++) {
@@ -80,7 +132,7 @@ describe('basket', () => {
 	test('a piece goes in and comes back', () => {
 		const away = putAway(full, 'monstera');
 		expect(places(away).monstera).toBeNull();
-		expect(basket(away)).toEqual(['monstera']);
+		expect(basket(away)).toEqual(['monstera', ...LATER]);
 		expect(bringBack(away, 'monstera')).toEqual(full);
 	});
 	test('putting away an extra switches it off, and one of several pictures leaves the others', () => {
@@ -91,7 +143,7 @@ describe('basket', () => {
 		expect(none.props).not.toContain('picture');
 		expect(none.layout).toEqual({});
 		const one = bringBack(none, 'picture-2');
-		expect(basket(one)).toEqual(['picture-1', 'picture-3']);
+		expect(basket(one)).toEqual(['picture-1', 'picture-3', ...LATER]);
 	});
 	test('a piece whose place was taken finds another', () => {
 		const moved = moveTo(putAway(full, 'can'), 'table', on('floor', 58, 88));

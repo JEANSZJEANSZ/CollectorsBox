@@ -10,6 +10,10 @@ import bColor from './b-color.webp?url';
 import bDay from './b-day.webp?url';
 import bGold from './b-gold.webp?url';
 import bNight from './b-night.webp?url';
+import cColor from './c-color.webp?url';
+import cDay from './c-day.webp?url';
+import cGold from './c-gold.webp?url';
+import cNight from './c-night.webp?url';
 import roomUrl from './room.bin?url';
 import shadowsUrl from './shadows.webp?url';
 
@@ -18,14 +22,14 @@ import shadowsUrl from './shadows.webp?url';
  * wood can be recoloured, and light is stored for three times of day that the clock blends between.
  */
 
-const ATLAS = { a: [aColor, aDay, aGold, aNight], b: [bColor, bDay, bGold, bNight] };
+const ATLAS = { a: [aColor, aDay, aGold, aNight], b: [bColor, bDay, bGold, bNight], c: [cColor, cDay, cGold, cNight] };
 
 /** What can be recoloured. The empty string is everything that keeps its own colour. */
-export type Tint = '' | 'wood' | 'wall' | 'side' | 'shade' | 'bulb' | 'fairy';
+export type Tint = '' | 'wood' | 'wall' | 'side' | 'shade' | 'bulb' | 'fairy' | 'glass';
 interface PartInfo {
 	group: string;
 	tint: Tint;
-	atlas: 'a' | 'b' | null;
+	atlas: 'a' | 'b' | 'c' | null;
 	vertices: number;
 	count: number;
 	wide: boolean;
@@ -34,11 +38,15 @@ interface PartInfo {
 	uv?: number;
 	/** Colour, then light for each time. */
 	colors?: number[];
+	/** Other colours for the same thing: the cat's coats. */
+	coats?: Record<string, number>;
 }
 export interface StudioPart {
 	group: string;
 	tint: Tint;
 	mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+	/** Puts on another coat; an unknown one is the coat it was modelled in. */
+	wear?(coat: string): void;
 }
 export interface Studio {
 	parts: StudioPart[];
@@ -76,7 +84,7 @@ const VERTEX = `
 	}`;
 const FRAGMENT = `
 	uniform vec3 tint, glow;
-	uniform float power;
+	uniform float power, solid;
 	varying vec3 vWorld;
 	#ifdef ATLAS
 		uniform sampler2D tones, day, gold, night;
@@ -132,7 +140,7 @@ const FRAGMENT = `
 			p *= step(abs(spot.y - plane), 1.0);
 			color = color * (1.0 - p.a) + p.rgb / baked * grain * (1.0 - 0.14 * damp);
 		#endif
-		gl_FragColor = vec4(tone * color * light * power + (gl_FrontFacing ? glow : glow * 2.2), 1.0);
+		gl_FragColor = vec4(tone * color * light * power + (gl_FrontFacing ? glow : glow * 2.2), solid);
 		#include <tonemapping_fragment>
 		#include <colorspace_fragment>
 	}`;
@@ -211,13 +219,14 @@ function layerTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 const EXPOSURE = 1.6;
 
 export async function loadStudio(): Promise<Studio> {
-	const [packed, a, b, shadows] = await Promise.all([
+	const [packed, a, b, c, shadows] = await Promise.all([
 		fetch(roomUrl).then((r) => {
 			if (!r.ok) throw new Error(`room ${r.status}`);
 			return r.arrayBuffer();
 		}),
 		Promise.all(ATLAS.a.map((url, i) => picture(url, i === 0))),
 		Promise.all(ATLAS.b.map((url, i) => picture(url, i === 0))),
+		Promise.all(ATLAS.c.map((url, i) => picture(url, i === 0))),
 		picture(shadowsUrl, false)
 	]);
 	const bytes = new Uint8Array(packed);
@@ -236,14 +245,15 @@ export async function loadStudio(): Promise<Studio> {
 	const start = 4 + length;
 	const mix = new THREE.Vector3(1, 0, 0);
 	const shared = { mixOf: { value: mix }, power: { value: info.limit * EXPOSURE } };
-	const atlases = { a, b };
+	const atlases = { a, b, c };
 
 	const parts = info.parts.map((p): StudioPart => {
 		const g = new THREE.BufferGeometry();
 		g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Uint16Array(buffer, start + p.position, p.vertices * 4), 4), 3, 0, true));
 		const Index = p.wide ? Uint32Array : Uint16Array;
 		g.setIndex(new THREE.BufferAttribute(new Index(buffer, start + p.index, p.count), 1));
-		const uniforms: Record<string, THREE.IUniform> = { ...shared, tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, paper: { value: null } };
+		const uniforms: Record<string, THREE.IUniform> = { ...shared, tint: { value: new THREE.Color(1, 1, 1) }, glow: { value: new THREE.Color(0, 0, 0) }, solid: { value: p.tint === 'glass' ? 0.16 : 1 }, paper: { value: null } };
+		let wear: StudioPart['wear'];
 		if (p.atlas) {
 			g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buffer, start + p.uv!, p.vertices * 2), 2, true));
 			const [tones, day, gold, night] = atlases[p.atlas];
@@ -252,13 +262,23 @@ export async function loadStudio(): Promise<Studio> {
 			['tone', 'lightDay', 'lightGold', 'lightNight'].forEach((name, i) =>
 				g.setAttribute(name, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Uint8Array(buffer, start + p.colors![i], p.vertices * 4), 4), 3, 0, true))
 			);
+			if (p.coats) {
+				const bytes = (at: number) => new Uint8Array(buffer, start + at, p.vertices * 4);
+				const tone = new THREE.InterleavedBuffer(bytes(p.colors![0]).slice(), 4);
+				g.setAttribute('tone', new THREE.InterleavedBufferAttribute(tone, 3, 0, true));
+				wear = (coat) => {
+					tone.array.set(bytes(p.coats![coat] ?? p.colors![0]));
+					tone.needsUpdate = true;
+				};
+			}
 		}
 		const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: p.atlas ? { ATLAS: '' } : {}, side: THREE.DoubleSide });
+		if (p.tint === 'glass') Object.assign(material, { transparent: true, depthWrite: false });
 		const mesh = new THREE.Mesh(g, material);
 		mesh.position.fromArray(info.origin);
 		mesh.scale.setScalar(info.span);
 		mesh.raycast = () => {}; // taps go to the boxes and keepsakes
-		return { group: p.group, tint: p.tint, mesh };
+		return { group: p.group, tint: p.tint, mesh, wear };
 	});
 	return {
 		parts,
@@ -280,7 +300,7 @@ export async function loadStudio(): Promise<Studio> {
 				mesh.geometry.dispose();
 				mesh.material.dispose();
 			}
-			for (const t of [...a, ...b, shadows]) t.dispose();
+			for (const t of [...a, ...b, ...c, shadows]) t.dispose();
 		}
 	};
 }

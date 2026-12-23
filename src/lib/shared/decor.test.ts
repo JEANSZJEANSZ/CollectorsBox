@@ -45,6 +45,16 @@ describe('normalizeDecor', () => {
 	});
 });
 
+describe('the cat', () => {
+	test('is ginger until another coat is picked, also in rooms from before there were coats', () => {
+		const { coat, ...before } = full;
+		expect(coat).toBe('calico');
+		expect(normalizeDecor(before).coat).toBe('ginger');
+		expect(normalizeDecor({ ...full, coat: 'plaid' }).coat).toBe('ginger');
+		for (const id of Object.keys(COATS)) expect(normalizeDecor({ ...full, coat: id }).coat).toBe(id);
+	});
+});
+
 describe('paint', () => {
 	const uuid = '0b8f6a52-3c1d-4e7f-9a2b-5d6c7e8f9a0b';
 

@@ -6,7 +6,7 @@
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import type { PaintView } from '#lib/paint/wall';
 	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
-	import { PIECES, PIECE_IDS, places, pose, type PieceId } from '#lib/shared/pieces';
+	import { PIECES, PIECE_IDS, places, pose, type PieceId, type Spot } from '#lib/shared/pieces';
 	import { useAmbience } from './ambience.svelte.ts';
 	import Glow from './props/Glow.svelte';
 	import WallClock from './props/WallClock.svelte';
@@ -130,7 +130,8 @@
 			} else if (tint === 'shade') {
 				relativeTint(LAMPS[decor.lamp].shade, BAKED.shade, uniforms.tint.value);
 				uniforms.glow.value.copy(warm).multiplyScalar(a.lampGlow * 0.5);
-			} else if (tint === 'bulb') uniforms.glow.value.set('#ffd9a0').multiplyScalar(0.3 + a.lampGlow);
+			} else if (tint === 'glass') uniforms.glow.value.set('#ffffff').multiplyScalar(0.25 * (1 - a.bake[2] * 0.85));
+			else if (tint === 'bulb') uniforms.glow.value.set('#ffd9a0').multiplyScalar(0.3 + a.lampGlow);
 			else if (tint === 'fairy') uniforms.glow.value.set('#ffce85').multiplyScalar(0.55 + a.lampGlow * 0.7);
 		}
 		for (const { shadows } of holders.values()) for (const { group, mesh } of shadows) mesh.visible = shown(group);
@@ -160,6 +161,12 @@
 		});
 	}
 
+	// The cat's coat is only a colour; the light on it stays the same.
+	$effect(() => {
+		for (const { wear } of studio?.parts ?? []) wear?.(decor.coat);
+		invalidate();
+	});
+
 	const day = new THREE.Color();
 	const night = new THREE.Color();
 	$effect(() => {
@@ -185,6 +192,29 @@
 
 	// Pieces glide to where they belong. Pictures come off the wall towards the room, the rest is lifted up.
 	const LIFT = 5;
+	/** How thick the rugs under a spot are. Things sink into the pile a little, but their shadows and other rugs lie on top. */
+	const RUGS = [
+		{ id: 'rug', thick: 2, reach: 90 },
+		{ id: 'kilim', thick: 1.5, reach: 78 }
+	] as const;
+	function pile(id: PieceId, spot: Spot): number {
+		if (spot.on !== 'floor') return 0;
+		let high = 0;
+		for (const rug of RUGS) {
+			const under = now[rug.id];
+			if (rug.id === id) break; // later rugs lie on earlier ones
+			if (under && Math.hypot(spot.a - under.a, spot.b - under.b) < rug.reach) high += rug.thick;
+		}
+		return high;
+	}
+	/** The kilim is flat and stiff: what stands on it isn't sunk into it, but stands on top. */
+	function onKilim(id: PieceId, { on, a, b }: Spot): boolean {
+		const { kilim } = now;
+		if (!kilim || on !== 'floor' || PIECES[id].flat) return false;
+		const q = (kilim.turn * Math.PI) / 180;
+		const [dx, dz] = [a - kilim.a, b - kilim.b];
+		return Math.abs(dx * Math.cos(q) - dz * Math.sin(q)) < 45 && Math.abs(dx * Math.sin(q) + dz * Math.cos(q)) < 30;
+	}
 	const parentOf = (id: PieceId) => (now[id]?.on === 'table' ? 'table' : null);
 	useTask((dt) => {
 		if (!studio) return;
@@ -200,6 +230,9 @@
 				continue;
 			}
 			const to = pose(spot, now.table);
+			const high = pile(id, spot);
+			const raised = PIECES[id].flat ? high : onKilim(id, spot) ? 1.3 : 0;
+			to.y += raised;
 			const held = !!heldId && (heldId === id || heldId === parentOf(id));
 			at.visible = true;
 			if (!holder.settled || calm) {
@@ -232,12 +265,11 @@
 			if (!wall && PIECES[id].kind !== 'beam') body.scale.set(1 + give * 0.5, 1 - give, 1 + give * 0.5);
 
 			for (const { mesh } of holder.shadows) {
-				const high = holder.lift / LIFT;
+				const up = holder.lift / LIFT;
 				if (wall) mesh.position.z = 0.4;
-				// On the rug a shadow has to lie on top of the pile.
-				else mesh.position.y = spot.on === 'floor' && id !== 'rug' && now.rug && Math.hypot(spot.a - now.rug.a, spot.b - now.rug.b) < 90 ? 2.4 : 0.4;
-				mesh.scale.setScalar(1 + high * 0.06);
-				mesh.material.opacity = SHADOW * Math.max(0.35, 1 - high * 0.35);
+				else mesh.position.y = 0.4 + high - raised;
+				mesh.scale.setScalar(1 + up * 0.06);
+				mesh.material.opacity = SHADOW * Math.max(0.35, 1 - up * 0.35);
 			}
 		}
 		invalidate();
@@ -249,6 +281,7 @@
 	};
 	const clock = $derived(studio && holders.get('clock'));
 	const candle = $derived(studio && holders.get('candle'));
+	const floorlamp = $derived(studio && holders.get('floorlamp'));
 </script>
 
 {#if studio}
@@ -261,6 +294,7 @@
 	<SkyPane />
 	<Glow position={[34, 29, -24]} size={95} color="#ffa24d" strength={a.lampGlow * 0.42} />
 	{#if clock}<T.Group attach={onto(clock.body)}><WallClock /></T.Group>{/if}
+	{#if floorlamp}<T.Group attach={onto(floorlamp.body)}><Glow position={[0, 134, 2]} size={105} color="#ffa24d" strength={a.lampGlow * 0.4} /></T.Group>{/if}
 	{#if candle && a.lampGlow > 0.3}
 		<T.Group attach={onto(candle.body)}>
 			<T.Mesh position={[0, 8.6, 0]} scale={[0.75, 1.5, 0.75]} raycast={() => {}}>
