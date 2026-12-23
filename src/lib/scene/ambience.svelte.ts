@@ -27,6 +27,8 @@ export interface Ambience {
 	wallLight: number;
 	/** 0 to 1, how much of the sky in the window is covered by clouds. */
 	clouds: number;
+	/** How much of the stored night light below is there for a grey day, not because it is late. */
+	lamplit: number;
 	/** How much of the room's stored day, golden hour and night light to use. */
 	bake: Vec3;
 }
@@ -55,6 +57,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 1,
 			wallLight: 0.12,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0, 0, 1]
 		}
 	],
@@ -77,6 +80,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0.1,
 			wallLight: 0.2,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0.3, 0.2, 0.5]
 		}
 	],
@@ -99,6 +103,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0,
 			wallLight: 0.45,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0.85, 0.12, 0]
 		}
 	],
@@ -121,6 +126,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0,
 			wallLight: 0.3,
 			clouds: 0,
+			lamplit: 0,
 			bake: [1.05, 0, 0]
 		}
 	],
@@ -143,6 +149,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0,
 			wallLight: 0.5,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0.9, 0.15, 0]
 		}
 	],
@@ -165,6 +172,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0,
 			wallLight: 0.9,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0, 1, 0]
 		}
 	],
@@ -187,6 +195,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0.2,
 			wallLight: 0.2,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0.04, 0.24, 0.72]
 		}
 	],
@@ -209,6 +218,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			stars: 0.85,
 			wallLight: 0.12,
 			clouds: 0,
+			lamplit: 0,
 			bake: [0, 0, 1]
 		}
 	]
@@ -254,6 +264,7 @@ export function mixAmbience(a: Ambience, b: Ambience, k: number): Ambience {
 		stars: num(a.stars, b.stars),
 		wallLight: num(a.wallLight, b.wallLight),
 		clouds: num(a.clouds, b.clouds),
+		lamplit: num(a.lamplit, b.lamplit),
 		bake: [num(a.bake[0], b.bake[0]), num(a.bake[1], b.bake[1]), num(a.bake[2], b.bake[2])]
 	};
 }

@@ -18,11 +18,11 @@ interface Air {
 }
 
 const AIR: Record<Exclude<Weather, 'clear'>, Air> = {
-	cloudy: { dim: 0.55, veil: 0.85, day: ['#7f9ab0', '#c9d2d5'], night: ['#1b2340', '#3b4463'], clouds: 0.8 },
-	rain: { dim: 0.8, veil: 0.9, day: ['#5d7184', '#93a4ae'], night: ['#131a2d', '#2a3550'], clouds: 0.7 },
+	cloudy: { dim: 0.68, veil: 0.85, day: ['#7f9ab0', '#c9d2d5'], night: ['#1b2340', '#3b4463'], clouds: 0.8 },
+	rain: { dim: 0.92, veil: 0.9, day: ['#5d7184', '#93a4ae'], night: ['#131a2d', '#2a3550'], clouds: 0.7 },
 	storm: { dim: 1, veil: 0.94, day: ['#3d4a5e', '#77869a'], night: ['#0f1322', '#272e48'], clouds: 0.95 },
-	snow: { dim: 0.5, veil: 0.88, day: ['#7f97b3', '#bccbdc'], night: ['#1c2747', '#414f79'], clouds: 0.45 },
-	fog: { dim: 0.65, veil: 0.9, day: ['#b3bfc0', '#dcded6'], night: ['#2c3449', '#4f586f'], clouds: 0 },
+	snow: { dim: 0.66, veil: 0.88, day: ['#7f97b3', '#bccbdc'], night: ['#1c2747', '#414f79'], clouds: 0.45 },
+	fog: { dim: 0.8, veil: 0.9, day: ['#b3bfc0', '#dcded6'], night: ['#2c3449', '#4f586f'], clouds: 0 },
 	petals: { dim: 0.08, veil: 0.6, day: ['#84bde6', '#f6d9e2'], clouds: 0.3 },
 	leaves: { dim: 0.14, veil: 0.6, day: ['#86aec8', '#f3dcae'], clouds: 0.35 },
 	fireflies: { dim: 0, veil: 0.2, day: ['#7dbdec', '#e6f2d8'], clouds: 0.2 }
@@ -40,19 +40,20 @@ export function weathered(a: Ambience, weather: Weather): Ambience {
 	const nightly = Math.min(1, dark);
 	const hidden = night ? veil : veil * (1 - nightly);
 	const sky = (i: 0 | 1, own: string) => mix(own, night ? mix(day[i], night[i], nightly) : day[i], hidden);
+	const lamplit = (sunny + golden) * 0.72 * dim;
 	const bake: Vec3 = [
 		// Sunbeams are part of the stored day and golden hour, so under clouds both step back...
-		sunny * (1 - 0.58 * dim) + golden * 0.3 * dim,
+		sunny * (1 - 0.78 * dim) + golden * 0.16 * dim,
 		golden * (1 - 0.94 * dim),
 		// ...for the stored night, which is mostly lamplight. That is what makes a grey day cosy.
-		dark * (1 - 0.05 * dim) + (sunny + golden) * 0.52 * dim
+		dark * (1 - 0.05 * dim) + lamplit
 	];
 	return {
 		...a,
 		ambientColor: mix(a.ambientColor, '#d3dbe2', 0.4 * dim),
 		hemiSky: mix(a.hemiSky, '#cfdae4', 0.5 * dim),
 		sunColor: mix(a.sunColor, '#c9d6e6', 0.7 * dim),
-		sunIntensity: a.sunIntensity * (1 - 0.72 * dim),
+		sunIntensity: a.sunIntensity * (1 - 0.85 * dim),
 		lampIntensity: a.lampIntensity * (1 + 0.1 * dim) + 500 * dim,
 		lampGlow: Math.min(1, a.lampGlow + 0.28 * dim),
 		skyTop: sky(0, a.skyTop),
@@ -60,6 +61,7 @@ export function weathered(a: Ambience, weather: Weather): Ambience {
 		stars: night ? 0 : a.stars,
 		wallLight: a.wallLight * (1 - dim),
 		clouds,
+		lamplit,
 		bake
 	};
 }

@@ -32,7 +32,8 @@
 			gl_Position = projectionMatrix * view;
 			// Each lights up slowly, stays a while and fades again.
 			vGlow = smoothstep(-0.35, 0.75, sin(time * (0.55 + 0.35 * seed.y) + s.x * 3.0));
-			gl_PointSize = max(17.0 * scale * projectionMatrix[1][1] / -view.z, 9.0);
+			// Never tiny on a phone, never a lantern from the desk.
+			gl_PointSize = clamp(17.0 * scale * projectionMatrix[1][1] / -view.z, 9.0, max(0.1 * scale, 9.0));
 		}`;
 	const FRAGMENT = `
 		uniform float strength;

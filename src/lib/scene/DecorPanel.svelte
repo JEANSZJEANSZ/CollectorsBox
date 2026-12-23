@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
+	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WEATHERS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import ArrangeTools from '#lib/arrange/ArrangeTools.svelte';
 	import { makeRoom, PIECES, PIECE_IDS } from '#lib/shared/pieces';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import PaintTools from '#lib/paint/PaintTools.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { WEATHER_LOOK } from './weather/looks';
 
 	let {
 		decor,
@@ -17,12 +18,13 @@
 		onclose
 	}: { decor: Decor; paint: PaintSession; arrange: Arranger; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
 
-	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant';
+	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant' | 'weather';
 	type Tab = Choice | 'props';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'wall', label: 'Wall' },
 		{ id: 'wood', label: 'Wood' },
 		{ id: 'backdrop', label: 'Backdrop' },
+		{ id: 'weather', label: 'Weather' },
 		{ id: 'boxes', label: 'Boxes' },
 		{ id: 'lamp', label: 'Lamp' },
 		{ id: 'plant', label: 'Plant' },
@@ -57,7 +59,8 @@
 		backdrop: entries(BACKDROPS).map(([id, b]) => ({ id, label: b.label, look: bands([b.day, b.night]) })),
 		boxes: entries(BOX_SETS).map(([id, b]) => ({ id, label: b.label, look: bands(b.colors.slice(0, 6)) })),
 		lamp: entries(LAMPS).map(([id, l]) => ({ id, label: l.label, look: l.shade })),
-		plant: entries(PLANTS).map(([id, p]) => ({ id, label: p.label, look: PLANT_LOOK[id] }))
+		plant: entries(PLANTS).map(([id, p]) => ({ id, label: p.label, look: PLANT_LOOK[id] })),
+		weather: entries(WEATHERS).map(([id, w]) => ({ id, label: w.label, look: WEATHER_LOOK[id] }))
 	};
 
 	const opened = untrack(() => $state.snapshot(decor) as Decor);
@@ -222,7 +225,7 @@
 						<p class="covered" role="status">Your paint is on top of this. <button class="btn plain" onclick={startFresh} disabled={busy}>Start fresh</button></p>
 					{/if}
 				{/if}
-				<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={OPTIONS[part].length === 6 ? 3 : 4}>
+				<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={{ 6: 3, 9: 5 }[OPTIONS[part].length] ?? 4}>
 					{#each OPTIONS[part] as o (part + o.id)}
 						<label class="option">
 							<input type="radio" name="decor-{part}" value={o.id} checked={decor[part] === o.id} disabled={busy} onchange={() => choose(part, o.id)} />
@@ -231,6 +234,7 @@
 						</label>
 					{/each}
 				</div>
+				{#if part === 'weather' && decor.weather === 'fireflies'}<p class="note" role="status">They come out at dusk.</p>{/if}
 			{/if}
 		</div>
 	{/if}
@@ -251,6 +255,7 @@
 	.move { flex: none; }
 	.roll { width: 100%; margin-top: 0.4rem; }
 	.covered { margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.6rem; border-radius: 0.2rem; background: var(--slip); font-size: 0.9rem; }
+	.note { margin: 0.1rem 0 0.3rem; text-align: center; font: 600 0.9rem var(--hand); }
 	.tabs { display: flex; overflow-x: auto; flex: none; border-bottom: 1.5px dashed rgba(163, 85, 47, 0.45); }
 	.tabs button { flex: 1 0 auto; padding: 0 0.3rem; font-size: 0.88rem; border-bottom: 3px solid transparent; }
 	.tabs [aria-selected='true'] { font-weight: 700; border-bottom-color: var(--thread); }
