@@ -659,6 +659,7 @@ if '--thumbs' in argv:
     for o in scene.objects:
         if o.type == 'LIGHT':  # the sun comes over the viewer's shoulder here, so nothing is in its own shade
             o.data.energy *= .36 if o.data.type == 'SUN' else 1.4
+    bpy.context.view_layer.update()
     for o in [o for o in scene.objects if o.get('group') == 'lights']:  # one swag is enough, or the bulbs are too small to see
         x = sum((o.matrix_world @ Vector(c)).x for c in o.bound_box) * 12.5
         if not LEFT + 91 < x < LEFT + 136:
