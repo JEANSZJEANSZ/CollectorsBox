@@ -3,8 +3,16 @@ import { withPwa } from '@vite-pwa/sveltekit';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-	// Pre-bundle the cut-out runtime so Vite doesn't re-optimize and reload the page when it first opens.
-	optimizeDeps: { include: ['onnxruntime-web/wasm'] },
+	// Pre-bundle what is only loaded when needed, so Vite doesn't re-optimize and reload the page when that first happens.
+	optimizeDeps: {
+		include: [
+			'onnxruntime-web/wasm',
+			'three/addons/loaders/GLTFLoader.js',
+			'three/addons/loaders/DRACOLoader.js',
+			'three/addons/libs/meshopt_decoder.module.js',
+			'three/addons/libs/meshopt_simplifier.module.js'
+		]
+	},
 	plugins: [
 		withPwa(
 			{
@@ -38,6 +46,7 @@ export default defineConfig({
 				},
 				generateSW: {
 					globPatterns: ['client/**/*.{js,css,ico,png,svg,webp,woff2,bin}', 'client/_app/immutable/assets/webp_enc*.wasm'],
+					globIgnores: ['**/draco_*'], // large, and only for bringing in a scan packed that way
 					navigateFallback: null, // pages are server-rendered; there is no static shell to fall back to
 					globStrict: false, // the app has no prerendered pages
 					cleanupOutdatedCaches: true,
