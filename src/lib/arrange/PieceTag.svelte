@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { PIECES } from '#lib/shared/pieces';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { turns, type Arranger } from './Arranger.svelte.ts';
+	import type { Arranger } from './Arranger.svelte.ts';
 
 	let { arrange, cover }: { arrange: Arranger; /** Pixels at the bottom hidden by the panel. */ cover: number } = $props();
 	const id = $derived(arrange.selected);
+	const piece = $derived(id && arrange.piece(id));
 	let width = $state(0);
 	let height = $state(0);
 	let screen = $state({ w: innerWidth, h: innerHeight });
@@ -45,9 +45,10 @@
 
 <svelte:window onresize={() => (screen = { w: innerWidth, h: innerHeight })} onpointerup={release} onpointercancel={release} onblur={release} />
 
-{#if id && place && !arrange.held}
-	<div class="tag-row" role="group" aria-label={PIECES[id].label} bind:offsetWidth={width} bind:offsetHeight={height} style:translate="{place.x}px {place.y}px" style:visibility={width ? 'visible' : 'hidden'}>
-		{#if turns(id)}
+{#if piece && place && !arrange.held}
+	<div class="tag-row" role="group" aria-label={piece.label} bind:offsetWidth={width} bind:offsetHeight={height} style:translate="{place.x}px {place.y}px" style:visibility={width ? 'visible' : 'hidden'}>
+		<!-- Pictures stay upright. -->
+		{#if piece.kind !== 'wall'}
 			<button class="b" onpointerdown={() => hold(1)} onclick={(e) => key(e, 1)} aria-label="Turn left"><Icon name="rotate-left" /></button>
 			<button class="b" onpointerdown={() => hold(-1)} onclick={(e) => key(e, -1)} aria-label="Turn right"><Icon name="rotate-right" /></button>
 		{/if}

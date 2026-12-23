@@ -2,7 +2,7 @@
 	import { dev } from '$app/env';
 	import { useTask, useThrelte } from '@threlte/core';
 	import * as THREE from 'three';
-	import { PIECES, PIECE_IDS, pose, type PieceId } from '#lib/shared/pieces';
+	import { pieceIds, pose, type Piece, type PieceId } from '#lib/shared/pieces';
 	import { aimAt, frameOf, pick, touched, type Frame } from './aim';
 	import type { Arranger } from './Arranger.svelte.ts';
 
@@ -14,14 +14,15 @@
 	/** A finger may tremble this much and still be a tap. */
 	const TAP = 7;
 
-	function frames(): [PieceId, Frame][] {
+	function frames(): [PieceId, Frame, Piece][] {
 		const { width, height } = surface.getBoundingClientRect();
-		return PIECE_IDS.flatMap((id) => {
-			const f = frameOf(id, arrange.places, arrange.boxes.get(id), camera.current, width, height);
-			return f ? [[id, f] as [PieceId, Frame]] : [];
+		const { places, scans } = arrange;
+		return pieceIds(scans).flatMap((id): [PieceId, Frame, Piece][] => {
+			const [spot, piece] = [places[id], arrange.piece(id)];
+			return spot && piece ? [[id, frameOf(piece, spot, places.table, arrange.boxes.get(id), camera.current, width, height), piece]] : [];
 		});
 	}
-	if (dev) (window as unknown as { __cbPieces: unknown }).__cbPieces = () => Object.fromEntries(frames()); // read by e2e tests
+	if (dev) (window as unknown as { __cbPieces: unknown }).__cbPieces = () => Object.fromEntries(frames().map(([id, f]) => [id, f])); // read by e2e tests
 	function look(x: number, y: number, rect: DOMRect) {
 		pointer.set((x / rect.width) * 2 - 1, 1 - (y / rect.height) * 2);
 		ray.setFromCamera(pointer, camera.current);
@@ -34,7 +35,7 @@
 		const spot = arrange.places[id]!;
 		const p = pose(spot, arrange.places.table);
 		// Plants on the beam are held by the pot, not by the hook.
-		point.set(p.x, PIECES[id].kind === 'beam' ? 100 : p.y, p.z).project(camera.current);
+		point.set(p.x, arrange.piece(id)?.kind === 'beam' ? 100 : p.y, p.z).project(camera.current);
 		return { x: (point.x * 0.5 + 0.5) * rect.width, y: (0.5 - point.y * 0.5) * rect.height };
 	}
 
@@ -70,7 +71,8 @@
 			grip.dragging = true;
 			el.style.cursor = 'grabbing';
 			look(x + grip.dx, y + grip.dy, rect);
-			const wanted = aimAt(grip.id, ray.ray, arrange.places, arrange.places[grip.id]?.turn ?? 0);
+			const piece = arrange.piece(grip.id);
+			const wanted = piece && aimAt(piece, ray.ray, arrange.places, arrange.places[grip.id]?.turn ?? 0);
 			if (wanted) arrange.drag(grip.id, wanted);
 		};
 		const end = (e: PointerEvent) => {
@@ -129,12 +131,14 @@
 	// The tag follows its piece, also while the camera glides.
 	useTask(() => {
 		const id = arrange.selected;
-		if (!id || !arrange.places[id]) {
+		const spot = id && arrange.places[id];
+		const piece = id && arrange.piece(id);
+		if (!spot || !piece) {
 			if (arrange.tag) arrange.tag = null;
 			return;
 		}
 		const { width, height } = surface.getBoundingClientRect();
-		const f = frameOf(id, arrange.places, arrange.boxes.get(id), camera.current, width, height)!;
+		const f = frameOf(piece, spot, arrange.places.table, arrange.boxes.get(id), camera.current, width, height);
 		const x = (f.left + f.right) / 2;
 		const t = arrange.tag;
 		if (!t || Math.abs(t.x - x) > 0.5 || Math.abs(t.top - f.top) > 0.5 || Math.abs(t.bottom - f.bottom) > 0.5) arrange.tag = { x, top: f.top, bottom: f.bottom };

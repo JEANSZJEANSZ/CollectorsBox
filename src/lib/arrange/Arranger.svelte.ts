@@ -1,6 +1,7 @@
 import type { Box3, Object3D } from 'three';
 import type { Decor } from '#lib/shared/decor';
-import { bringBack, fits, moveTo, PIECES, places, putAway, resetPlaces, settle, type PieceId, type Places, type Spot, type Surface } from '#lib/shared/pieces';
+import { addScan, bringBack, fits, moveTo, pieceOf, places, putAway, removeScan, resetPlaces, settle, type Piece, type PieceId, type Places, type Spot, type Surface } from '#lib/shared/pieces';
+import type { Scan, ScanId, Scans } from '#lib/shared/scans';
 
 /** Deep enough to go back on a whole evening of moving things about. */
 const UNDO_DEPTH = 100;
@@ -35,6 +36,13 @@ export class Arranger {
 		if (this.held) now[this.held.id] = this.held.spot;
 		return now;
 	});
+	get scans(): Scans {
+		return this.#get().scans;
+	}
+	/** What a piece is and how big; null for a scan that was deleted. */
+	piece(id: PieceId): Piece | null {
+		return pieceOf(id, this.scans);
+	}
 	get canUndo() {
 		return this.#past.length > 0;
 	}
@@ -65,13 +73,13 @@ export class Arranger {
 		this.#past = this.#past.slice(0, -1);
 		this.held = null;
 		// Only what arranging changes; colours picked meanwhile stay.
-		this.#set({ ...this.#get(), layout: before.layout, props: before.props });
+		this.#set({ ...this.#get(), layout: before.layout, props: before.props, scans: before.scans });
 		if (this.selected && !this.places[this.selected]) this.selected = null;
 	}
 
 	/** Drags to the free spot nearest to `wanted`. Without one, the piece stays where it was. */
 	drag(id: PieceId, wanted: Spot) {
-		const spot = settle(id, wanted, this.places);
+		const spot = settle(id, wanted, this.places, this.scans);
 		if (spot) this.held = { id, spot };
 	}
 	drop() {
@@ -89,7 +97,7 @@ export class Arranger {
 		const spot = id && this.places[id];
 		if (!id || !spot) return;
 		for (let n = 1; n <= 60; n++) {
-			const next = settle(id, { ...spot, a: spot.a + da * n, b: spot.b + db * n }, this.places);
+			const next = settle(id, { ...spot, a: spot.a + da * n, b: spot.b + db * n }, this.places, this.scans);
 			if (next && (next.a - spot.a) * da + (next.b - spot.b) * db > 0) return this.#change(moveTo(this.#get(), id, next));
 		}
 	}
@@ -97,18 +105,18 @@ export class Arranger {
 	turn(degrees: number) {
 		const id = this.selected;
 		const spot = id && this.places[id];
-		if (!id || !spot || !turns(id)) return;
+		if (!id || !spot || this.piece(id)?.kind === 'wall') return;
 		const next = { ...spot, turn: ((Math.round(spot.turn + degrees) % 360) + 360) % 360 };
 		if (this.held?.id === id) this.held = { id, spot: next };
 		else this.#set(moveTo(this.#get(), id, next));
 	}
 	/** Where the chosen piece could stand or hang instead. */
 	surfaces(id: PieceId): Surface[] {
-		return (['desk', 'sill', 'table', 'floor', 'back', 'side'] as const).filter((on) => fits(id, on) && (this.places[id]?.on === on || settle(id, onto(on), this.places)));
+		return (['desk', 'sill', 'table', 'floor', 'back', 'side'] as const).filter((on) => fits(id, on, this.scans) && (this.places[id]?.on === on || settle(id, onto(on), this.places, this.scans)));
 	}
 	moveOnto(on: Surface) {
 		const id = this.selected;
-		const spot = id && settle(id, { ...onto(on), turn: this.places[id]?.turn ?? 0 }, this.places);
+		const spot = id && settle(id, { ...onto(on), turn: this.places[id]?.turn ?? 0 }, this.places, this.scans);
 		if (id && spot) this.#change(moveTo(this.#get(), id, spot));
 	}
 
@@ -126,10 +134,26 @@ export class Arranger {
 	reset() {
 		this.#change(resetPlaces(this.#get()));
 	}
-}
 
-/** Pictures stay upright. */
-export const turns = (id: PieceId) => PIECES[id].kind !== 'wall';
+	/** Brings something real into the room and picks it up, ready to be placed. False when every slot is taken. */
+	add(scan: Scan): boolean {
+		const next = addScan(this.#get(), scan);
+		if (!next) return false;
+		this.#change(next.decor);
+		this.selected = this.places[next.id] ? next.id : null;
+		return true;
+	}
+	rename(id: ScanId, name: string) {
+		const scan = this.scans[id];
+		if (!scan || !name || name === scan.name) return;
+		this.#change({ ...this.#get(), scans: { ...this.scans, [id]: { ...scan, name } } });
+	}
+	remove(id: ScanId) {
+		if (this.selected === id) this.selected = null;
+		this.held = null;
+		this.#change(removeScan(this.#get(), id));
+	}
+}
 
 /** A sensible first spot on each surface; `settle` finds the free one nearest to it. */
 function onto(on: Surface): Spot {

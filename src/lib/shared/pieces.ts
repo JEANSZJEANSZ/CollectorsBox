@@ -1,4 +1,5 @@
 import type { Decor, PropId } from './decor';
+import { freeSlot, isScan, SCAN_IDS, type Scan, type ScanId, type Scans } from './scans';
 
 /**
  * Everything in the room that can be moved: what it is, where it may go, and how it finds a free spot.
@@ -18,7 +19,7 @@ export interface Spot {
 	turn: number;
 }
 
-interface Piece {
+export interface Piece {
 	label: string;
 	kind: 'floor' | 'small' | 'wall' | 'beam';
 	home: Spot;
@@ -70,14 +71,35 @@ const pieces = {
 	'hanging-3': beam('Hanging plant', 88)
 } satisfies Record<string, Piece>;
 
-export type PieceId = keyof typeof pieces;
-export const PIECES: Record<PieceId, Piece> = pieces;
-export const PIECE_IDS = Object.keys(pieces) as PieceId[];
+/** The furniture everyone has. */
+export type FurnitureId = keyof typeof pieces;
+export const PIECES: Record<FurnitureId, Piece> = pieces;
+export const PIECE_IDS = Object.keys(pieces) as FurnitureId[];
+
+/** Anything that can be moved: furniture, or something real that was scanned. */
+export type PieceId = FurnitureId | ScanId;
+
+/** Scans start in a row along the front of the room, the first ones in the middle. */
+const SCAN_HOMES = [36, 58, 80, 14, -8, 102, -30, -52, -74, -96, -118, -140].map((x) => at('floor', x, 134));
+/** Anything bigger only goes on the floor: it would fill the desk, or hide the month boxes. */
+const SMALL = { half: 10, tall: 45 };
+
+/** What a piece is and how big. A scan has no fixed size, so it comes from what was saved; null for an empty slot. */
+export function pieceOf(id: PieceId, scans: Scans): Piece | null {
+	if (!isScan(id)) return PIECES[id];
+	const scan = scans[id];
+	if (!scan) return null;
+	const { name, height, half } = scan;
+	const kind = half <= SMALL.half && height <= SMALL.tall ? 'small' : 'floor';
+	return { label: name, kind, home: SCAN_HOMES[SCAN_IDS.indexOf(id)], half: [half, half], tall: height };
+}
+/** Every piece there is: the furniture, and the slots that hold a scan. */
+export const pieceIds = (scans: Scans): PieceId[] => [...PIECE_IDS, ...SCAN_IDS.filter((id) => scans[id])];
 
 /** Only what differs from the start: a new spot, or null for a piece in the basket. */
 export type Layout = Partial<Record<PieceId, Spot | null>>;
-/** Every piece's spot; null for a piece that isn't in the room. */
-export type Places = Record<PieceId, Spot | null>;
+/** Every piece's spot; null for a piece that isn't in the room. Empty scan slots are left out. */
+export type Places = Record<FurnitureId, Spot | null> & Partial<Record<ScanId, Spot | null>>;
 
 /** Height of each surface. The beam's plants keep the height they were modelled at. */
 export const SURFACE_Y = { floor: -70, desk: 0, sill: -33.3, table: -34, beam: 0 } as const;
@@ -126,8 +148,10 @@ const BLOCKED: Record<Surface, Rect[]> = {
 };
 
 /** Whether a piece may stand on or hang from a surface at all. */
-export function fits(id: PieceId, on: Surface): boolean {
-	const { kind, half } = PIECES[id];
+export function fits(id: PieceId, on: Surface, scans: Scans = {}): boolean {
+	const piece = pieceOf(id, scans);
+	if (!piece) return false;
+	const { kind, half } = piece;
 	if (kind === 'floor') return on === 'floor';
 	if (kind === 'wall') return on === 'back' || on === 'side';
 	if (kind === 'beam') return on === 'beam';
@@ -135,6 +159,7 @@ export function fits(id: PieceId, on: Surface): boolean {
 }
 
 export function siblings(id: PieceId): PieceId[] {
+	if (isScan(id)) return [id];
 	const { prop } = PIECES[id];
 	return prop ? PIECE_IDS.filter((other) => PIECES[other].prop === prop) : [id];
 }
@@ -142,25 +167,26 @@ export function siblings(id: PieceId): PieceId[] {
 /** Whether a piece can be in the room, apart from being in the basket. */
 function chosen(decor: Decor, id: PieceId): boolean {
 	if (id === 'plant') return decor.plant !== 'none';
-	const { prop } = PIECES[id];
+	const prop = pieceOf(id, decor.scans)?.prop;
 	return !prop || decor.props.includes(prop);
 }
 
 export function places(decor: Decor): Places {
 	const out = {} as Places;
-	for (const id of PIECE_IDS) {
+	const ids = pieceIds(decor.scans);
+	for (const id of ids) {
 		const moved = decor.layout[id];
-		out[id] = chosen(decor, id) && moved !== null ? (moved ?? PIECES[id].home) : null;
+		out[id] = chosen(decor, id) && moved !== null ? (moved ?? pieceOf(id, decor.scans)!.home) : null;
 	}
 	// Nothing can stand on a table that isn't there.
-	if (!out.table) for (const id of PIECE_IDS) if (out[id]?.on === 'table') out[id] = null;
+	if (!out.table) for (const id of ids) if (out[id]?.on === 'table') out[id] = null;
 	return out;
 }
 
 /** What can be taken out of the basket. */
 export function basket(decor: Decor): PieceId[] {
 	const now = places(decor);
-	return PIECE_IDS.filter((id) => !now[id] && !(id === 'plant' && decor.plant === 'none'));
+	return pieceIds(decor.scans).filter((id) => !now[id] && !(id === 'plant' && decor.plant === 'none'));
 }
 
 export interface Pose {
@@ -209,16 +235,15 @@ interface Obstacle {
 	round: boolean;
 }
 
-function obstacles(id: PieceId, on: Surface, now: Places): Obstacle[] {
-	const me = PIECES[id];
+function obstacles(id: PieceId, me: Piece, on: Surface, now: Places, scans: Scans): Obstacle[] {
 	if (me.flat) return [];
 	const rects = BLOCKED[on].filter((r) => r.over === undefined || me.tall > r.over);
 	// The taller it is, the further it stands from the front of the desk, or it would hide it from the close view.
 	if (on === 'floor' && me.tall > 70) rects.push({ a: [-62, 62], b: [35, 35 + (me.tall - 70) / 1.1] });
 	const out: Obstacle[] = rects.map(({ a, b }) => ({ a: (a[0] + a[1]) / 2, b: (b[0] + b[1]) / 2, half: [(a[1] - a[0]) / 2, (b[1] - b[0]) / 2], round: false }));
-	for (const other of PIECE_IDS) {
+	for (const other of pieceIds(scans)) {
 		const spot = now[other];
-		const { half, flat, kind } = PIECES[other];
+		const { half, flat, kind } = pieceOf(other, scans)!;
 		if (other === id || !spot || flat || spot.on !== on) continue;
 		out.push({ a: spot.a, b: spot.b, half, round: kind !== 'wall' });
 	}
@@ -250,11 +275,15 @@ function push(a: number, b: number, half: readonly [number, number], round: bool
 	return pa < pb ? [da < 0 ? -pa : pa, 0] : [0, db < 0 ? -pb : pb];
 }
 
-/** The free spot nearest to where a piece was wanted, or null when that surface has no room for it. */
-export function settle(id: PieceId, wanted: Spot, now: Places): Spot | null {
+/**
+ * The free spot nearest to where a piece was wanted, or null when that surface has no room for it.
+ * Without `scans`, scanned things in the room are not seen, and none can be placed.
+ */
+export function settle(id: PieceId, wanted: Spot, now: Places, scans: Scans = {}): Spot | null {
 	const { on } = wanted;
-	if (!fits(id, on) || (on === 'table' && !now.table)) return null;
-	const { half, flat, kind } = PIECES[id];
+	const me = pieceOf(id, scans);
+	if (!me || !fits(id, on, scans) || (on === 'table' && !now.table)) return null;
+	const { half, flat, kind } = me;
 	const round = kind !== 'wall';
 	const area = BOUNDS[on];
 	const [w, h] = on === 'beam' ? [half[0], 0] : flat ? [half[0] + 6, 50] : half;
@@ -266,7 +295,7 @@ export function settle(id: PieceId, wanted: Spot, now: Places): Spot | null {
 		}
 		return [clamp(a, area.a[0] + w, area.a[1] - w), clamp(b, area.b[0] + h, area.b[1] - h)];
 	};
-	const things = obstacles(id, on, now);
+	const things = obstacles(id, me, on, now, scans);
 	// Found spots are checked more strictly than asked-for ones, so rounding can't make one overlap.
 	const pushFrom = (a: number, b: number, o: Obstacle, slack = 0.02) => (on === 'beam' ? along(a, half[0], o, slack) : push(a, b, half, round, o, slack));
 	const clear = (a: number, b: number, slack?: number) => things.every((o) => !pushFrom(a, b, o, slack));
@@ -315,7 +344,8 @@ const same = (x: Spot, y: Spot) => x.on === y.on && x.a === y.a && x.b === y.b &
 
 export function moveTo(decor: Decor, id: PieceId, spot: Spot): Decor {
 	const layout = { ...decor.layout };
-	if (same(spot, PIECES[id].home)) delete layout[id];
+	const home = pieceOf(id, decor.scans)?.home;
+	if (home && same(spot, home)) delete layout[id];
 	else layout[id] = spot;
 	return { ...decor, layout };
 }
@@ -327,9 +357,11 @@ export function makeRoom(decor: Decor, ids: PieceId[]): Decor {
 		const now = places(next);
 		const spot = now[id];
 		if (!spot) continue;
-		const other: Surface[] = PIECES[id].kind === 'wall' ? ['back', 'side'] : PIECES[id].kind === 'small' ? ['desk', 'sill', 'floor'] : [];
-		let free = settle(id, spot, now);
-		for (const on of other) if (!free) free = settle(id, { on, a: BOUNDS[on].a[1], b: 0, turn: spot.turn }, now);
+		const { scans } = next;
+		const kind = pieceOf(id, scans)?.kind;
+		const other: Surface[] = kind === 'wall' ? ['back', 'side'] : kind === 'small' ? ['desk', 'sill', 'floor'] : [];
+		let free = settle(id, spot, now, scans);
+		for (const on of other) if (!free) free = settle(id, { on, a: BOUNDS[on].a[1], b: 0, turn: spot.turn }, now, scans);
 		if (free) next = moveTo(next, id, free);
 	}
 	return next;
@@ -341,18 +373,18 @@ export function putAway(decor: Decor, id: PieceId): Decor {
 		// What stands on it stays behind, on the floor beside it.
 		const now = places(decor);
 		const without: Places = { ...now, table: null };
-		for (const other of PIECE_IDS) {
+		for (const other of pieceIds(decor.scans)) {
 			const spot = now[other];
 			if (spot?.on !== 'table') continue;
 			const p = pose(spot, now.table);
-			const landed = settle(other, { on: 'floor', a: p.x, b: p.z, turn: ((Math.round((p.turn * 180) / Math.PI) % 360) + 360) % 360 }, without);
+			const landed = settle(other, { on: 'floor', a: p.x, b: p.z, turn: ((Math.round((p.turn * 180) / Math.PI) % 360) + 360) % 360 }, without, decor.scans);
 			if (!landed) continue;
 			without[other] = landed;
 			next = moveTo(next, other, landed);
 		}
 	}
 	const layout: Layout = { ...next.layout, [id]: null };
-	const { prop } = PIECES[id];
+	const prop = pieceOf(id, decor.scans)?.prop;
 	const family = siblings(id);
 	if (!prop || family.some((other) => layout[other] !== null)) return { ...next, layout };
 	// The last one of an extra: the same as switching the extra off.
@@ -362,7 +394,7 @@ export function putAway(decor: Decor, id: PieceId): Decor {
 
 export function bringBack(decor: Decor, id: PieceId): Decor {
 	const layout = { ...decor.layout };
-	const { prop } = PIECES[id];
+	const prop = pieceOf(id, decor.scans)?.prop;
 	let { props } = decor;
 	if (prop && !props.includes(prop)) {
 		props = [...props, prop];
@@ -379,15 +411,32 @@ export function bringBack(decor: Decor, id: PieceId): Decor {
 /** Everything in the room back where it started. What is in the basket stays there. */
 export function resetPlaces(decor: Decor): Decor {
 	const layout: Layout = {};
-	for (const id of PIECE_IDS) if (decor.layout[id] === null) layout[id] = null;
-	return { ...decor, layout };
+	for (const id of pieceIds(decor.scans)) if (decor.layout[id] === null) layout[id] = null;
+	// Scans can be any size, so their places in the row may overlap.
+	return makeRoom({ ...decor, layout }, SCAN_IDS.filter((id) => decor.scans[id]));
+}
+
+/** Puts something new in the room, on the first free place. It waits in the basket when the room is full. Null when every slot is taken. */
+export function addScan(decor: Decor, scan: Scan): { id: ScanId; decor: Decor } | null {
+	const id = freeSlot(decor.scans);
+	if (!id) return null;
+	const { [id]: _, ...layout } = decor.layout;
+	const scans = { ...decor.scans, [id]: scan };
+	const next = makeRoom({ ...decor, scans, layout }, [id]);
+	const now = places(next);
+	return { id, decor: settle(id, now[id]!, now, scans) ? next : { ...next, layout: { ...next.layout, [id]: null } } };
+}
+export function removeScan(decor: Decor, id: ScanId): Decor {
+	const { [id]: _scan, ...scans } = decor.scans;
+	const { [id]: _spot, ...layout } = decor.layout;
+	return { ...decor, scans, layout };
 }
 
 /** Turns anything into a layout this catalogue can show. */
-export function normalizeLayout(raw: unknown): Layout {
+export function normalizeLayout(raw: unknown, scans: Scans = {}): Layout {
 	const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
 	const out: Layout = {};
-	for (const id of PIECE_IDS) {
+	for (const id of pieceIds(scans)) {
 		if (!Object.hasOwn(r, id)) continue;
 		if (r[id] === null) {
 			out[id] = null;
@@ -395,12 +444,12 @@ export function normalizeLayout(raw: unknown): Layout {
 		}
 		const s = (typeof r[id] === 'object' ? r[id] : {}) as Record<string, unknown>;
 		const on = s.on as Surface;
-		if (typeof on !== 'string' || !Object.hasOwn(BOUNDS, on) || !fits(id, on)) continue;
+		if (typeof on !== 'string' || !Object.hasOwn(BOUNDS, on) || !fits(id, on, scans)) continue;
 		if (![s.a, s.b, s.turn].every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
 		const { a, b } = BOUNDS[on];
 		const tenth = (n: unknown, [lo, hi]: [number, number]) => Math.round(clamp(n as number, lo, hi) * 10) / 10;
 		const spot: Spot = { on, a: tenth(s.a, a), b: tenth(s.b, b), turn: ((Math.round(s.turn as number) % 360) + 360) % 360 };
-		if (!same(spot, PIECES[id].home)) out[id] = spot;
+		if (!same(spot, pieceOf(id, scans)!.home)) out[id] = spot;
 	}
 	return out;
 }
