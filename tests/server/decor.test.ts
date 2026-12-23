@@ -4,6 +4,7 @@ import { DEFAULT_DECOR, type Decor } from '../../src/lib/shared/decor';
 import { getDb } from '../../src/lib/server/db/client';
 import { decors, users } from '../../src/lib/server/db/schema';
 import { getDecor, saveDecor } from '../../src/lib/server/decor';
+import { putPaint } from '../../src/lib/server/paint';
 import { GET, PUT } from '../../src/routes/api/me/decor/+server';
 import { load as ownLoad } from '../../src/routes/+page.server';
 import { load as visitLoad } from '../../src/routes/u/[userId]/+page.server';
@@ -75,8 +76,18 @@ test('stored data that no longer fits the catalogue still loads', async () => {
 
 test('the desk page loads its owner\'s decor', async () => {
 	await saveDecor(env, ana.id, cosy);
-	const data = (await ownLoad({ locals: { user: ana } } as never)) as { decor: Decor };
+	const data = (await ownLoad({ locals: { user: ana } } as never)) as { decor: Decor; userId: string };
 	expect(data.decor).toEqual(cosy);
+	expect(data.userId).toBe(ana.id); // the page needs it to find its own wall paint
+});
+
+test('saved paint reaches the desk page and a visiting friend', async () => {
+	const back = await putPaint(env, ana.id, new Uint8Array([1, 2, 3]).buffer);
+	await saveDecor(env, ana.id, { ...cosy, paint: { back, side: null } });
+	await makeFriends(env, ana, ben);
+	const painted = { ...cosy, paint: { back, side: null } };
+	expect(await ownLoad({ locals: { user: ana } } as never)).toMatchObject({ decor: painted });
+	expect(await visit(ben, ana.id)).toMatchObject({ unavailable: false, decor: painted });
 });
 
 test('friends see the decor, strangers learn nothing', async () => {

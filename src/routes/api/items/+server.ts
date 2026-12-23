@@ -1,16 +1,9 @@
 import { getEnv } from '#lib/server/env';
 import { guard, json, requireUser } from '#lib/server/http';
+import { isWebp, MAX_IMAGE_BYTES } from '#lib/server/images';
 import { createItem, listOwnItems } from '#lib/server/items';
 import { parseNewItemMeta, ValidationError } from '#lib/server/validate';
 import type { RequestHandler } from './$types';
-
-const MAX_BYTES = 2 * 1024 * 1024;
-
-async function isWebp(file: File): Promise<boolean> {
-	const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-	const s = (from: number, text: string) => [...text].every((c, i) => b[from + i] === c.charCodeAt(0));
-	return b.length === 12 && s(0, 'RIFF') && s(8, 'WEBP');
-}
 
 async function imagePart(form: FormData, name: string, required: boolean): Promise<File | null> {
 	const v = form.get(name);
@@ -20,8 +13,8 @@ async function imagePart(form: FormData, name: string, required: boolean): Promi
 	}
 	if (!(v instanceof File)) throw new ValidationError(`${name} must be a file`);
 	if (v.type !== 'image/webp') throw new ValidationError(`${name} must be image/webp`);
-	if (v.size > MAX_BYTES) throw new ValidationError(`${name} is larger than 2 MB`);
-	if (!(await isWebp(v))) throw new ValidationError(`${name} is not a WebP image`);
+	if (v.size > MAX_IMAGE_BYTES) throw new ValidationError(`${name} is larger than 2 MB`);
+	if (!isWebp(new Uint8Array(await v.slice(0, 12).arrayBuffer()))) throw new ValidationError(`${name} is not a WebP image`);
 	return v;
 }
 

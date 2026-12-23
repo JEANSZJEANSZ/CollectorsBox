@@ -14,5 +14,5 @@ export const load: PageServerLoad = async ({ locals }) => {
 		getStreak(env, locals.user.id),
 		getDecor(env, locals.user.id)
 	]);
-	return { items, streak, decor };
+	return { userId: locals.user.id, items, streak, decor };
 };

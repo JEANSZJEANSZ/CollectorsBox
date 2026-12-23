@@ -1,5 +1,14 @@
 export const IMAGE_FILES = ['front.webp', 'back.webp', 'thumb.webp'] as const;
 
+/** The largest picture an upload may hold. */
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/** Looks at the first 12 bytes, because a content type is only a claim. */
+export function isWebp(bytes: Uint8Array): boolean {
+	const s = (from: number, text: string) => [...text].every((c, i) => bytes[from + i] === c.charCodeAt(0));
+	return bytes.length >= 12 && s(0, 'RIFF') && s(8, 'WEBP');
+}
+
 export function imageKeys(userId: string, itemId: string) {
 	const base = `u/${userId}/${itemId}`;
 	return { front: `${base}/front.webp`, back: `${base}/back.webp`, thumb: `${base}/thumb.webp` };

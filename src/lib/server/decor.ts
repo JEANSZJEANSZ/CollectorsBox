@@ -3,6 +3,8 @@ import { normalizeDecor, type Decor } from '#lib/shared/decor';
 import { getDb } from './db/client';
 import { decors } from './db/schema';
 import type { AppEnv } from './env';
+import { deletePaint, paintExists } from './paint';
+import { ValidationError } from './validate';
 
 export async function getDecor(env: AppEnv, userId: string): Promise<Decor> {
 	const row = (await getDb(env).select({ data: decors.data }).from(decors).where(eq(decors.userId, userId)))[0];
@@ -14,13 +16,25 @@ export async function getDecor(env: AppEnv, userId: string): Promise<Decor> {
 	}
 }
 
-/** Stores the normalised decor and returns what was stored. */
+const paintIds = (decor: Decor) => Object.values(decor.paint).filter((id) => id !== null);
+
+/** Stores the normalised decor and returns what was stored. Paint it no longer uses is deleted. */
 export async function saveDecor(env: AppEnv, userId: string, raw: unknown): Promise<Decor> {
 	const decor = normalizeDecor(raw);
+	const stored = await getDecor(env, userId);
+	// A copy of the app from before painting says nothing about paint; that must not wipe the walls.
+	if (typeof raw !== 'object' || raw === null || !('paint' in raw)) decor.paint = stored.paint;
+	const before = paintIds(stored);
+	const after = paintIds(decor);
+	const added = after.filter((id) => !before.includes(id));
+	const found = await Promise.all(added.map((id) => paintExists(env, userId, id)));
+	if (found.includes(false)) throw new ValidationError('no such paint');
 	const values = { data: JSON.stringify(decor), updatedAt: Date.now() };
 	await getDb(env)
 		.insert(decors)
 		.values({ userId, ...values })
 		.onConflictDoUpdate({ target: decors.userId, set: values });
+	// Only after the row is written, so a failed save never loses paint. A picture left behind does no harm.
+	await deletePaint(env, userId, before.filter((id) => !after.includes(id))).catch(() => {});
 	return decor;
 }
