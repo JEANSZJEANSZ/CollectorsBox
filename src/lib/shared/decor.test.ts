@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { BACKDROPS, BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor } from './decor';
+import { BACKDROPS, BOX_SETS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, paintUrl } from './decor';
 
 const starters = Object.entries(PROPS).flatMap(([id, p]) => (p.starter ? [id] : []));
-const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', backdrop: 'sky', props: ['rug', 'cat'] };
+const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', backdrop: 'sky', props: ['rug', 'cat'], paint: { back: null, side: null } };
 
 describe('normalizeDecor', () => {
 	test('keeps a valid decor', () => {
@@ -45,6 +45,22 @@ describe('normalizeDecor', () => {
 	});
 });
 
+describe('paint', () => {
+	const uuid = '0b8f6a52-3c1d-4e7f-9a2b-5d6c7e8f9a0b';
+
+	test('paint ids must be UUIDs', () => {
+		expect(normalizeDecor({ paint: { back: uuid, side: '../x' } }).paint).toEqual({ back: uuid, side: null });
+	});
+
+	test.each([[null], ['x'], [[]], [undefined]])('paint of %j is no paint', (paint) => {
+		expect(normalizeDecor({ paint }).paint).toEqual({ back: null, side: null });
+	});
+
+	test('the address holds the owner and the id', () => {
+		expect(paintUrl('ana', uuid)).toBe(`/api/images/u/ana/paint/${uuid}.webp`);
+	});
+});
+
 describe('catalogue', () => {
 	test('the first entry of each list is the default', () => {
 		expect(DEFAULT_DECOR).toEqual({
@@ -54,7 +70,8 @@ describe('catalogue', () => {
 			lamp: Object.keys(LAMPS)[0],
 			plant: Object.keys(PLANTS)[0],
 			backdrop: Object.keys(BACKDROPS)[0],
-			props: starters
+			props: starters,
+			paint: { back: null, side: null }
 		});
 	});
 

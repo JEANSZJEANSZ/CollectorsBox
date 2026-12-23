@@ -126,6 +126,9 @@ export const PROPS: Record<keyof typeof props, Prop> = props;
 
 export type PropId = keyof typeof PROPS;
 
+/** The two walls that can be painted: the one behind the desk, and the one with the window. */
+export type WallSide = 'back' | 'side';
+
 export interface Decor {
 	wall: keyof typeof WALLS;
 	wood: keyof typeof WOODS;
@@ -134,10 +137,19 @@ export interface Decor {
 	plant: keyof typeof PLANTS;
 	backdrop: keyof typeof BACKDROPS;
 	props: PropId[];
+	/** The id of each wall's saved paint, or null for a wall without any. */
+	paint: Record<WallSide, string | null>;
 }
 
 function pick<K extends string>(list: Record<K, unknown>, id: unknown): K {
 	return typeof id === 'string' && Object.hasOwn(list, id) ? (id as K) : (Object.keys(list)[0] as K);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const paintId = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null);
+
+export function paintUrl(ownerId: string, id: string): string {
+	return `/api/images/u/${ownerId}/paint/${id}.webp`;
 }
 
 /** Turns anything into a decor this catalogue can show. Unknown or missing ids become the default. */
@@ -146,6 +158,7 @@ export function normalizeDecor(raw: unknown): Decor {
 	const all = Object.keys(PROPS) as PropId[];
 	// An empty list is a choice; no list at all means a desk that was never decorated.
 	const chosen: unknown[] = Array.isArray(r.props) ? r.props : all.filter((id) => PROPS[id].starter);
+	const paint = (typeof r.paint === 'object' && r.paint !== null ? r.paint : {}) as Record<string, unknown>;
 	return {
 		wall: pick(WALLS, r.wall),
 		wood: pick(WOODS, r.wood),
@@ -153,7 +166,8 @@ export function normalizeDecor(raw: unknown): Decor {
 		lamp: pick(LAMPS, r.lamp),
 		plant: pick(PLANTS, r.plant),
 		backdrop: pick(BACKDROPS, r.backdrop),
-		props: all.filter((id) => chosen.includes(id)) // catalogue order, no duplicates
+		props: all.filter((id) => chosen.includes(id)), // catalogue order, no duplicates
+		paint: { back: paintId(paint.back), side: paintId(paint.side) }
 	};
 }
 
