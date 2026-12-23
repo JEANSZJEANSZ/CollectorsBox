@@ -1,4 +1,5 @@
 import { normalizeLayout, type Layout } from './pieces';
+import { normalizeScans, UUID, type Scans } from './scans';
 
 /**
  * The decor catalogue: every choice for "make it your own".
@@ -169,13 +170,14 @@ export interface Decor {
 	paint: Record<WallSide, string | null>;
 	/** Where things have been moved to. */
 	layout: Layout;
+	/** Real things that were scanned. */
+	scans: Scans;
 }
 
 function pick<K extends string>(list: Record<K, unknown>, id: unknown): K {
 	return typeof id === 'string' && Object.hasOwn(list, id) ? (id as K) : (Object.keys(list)[0] as K);
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const paintId = (id: unknown) => (typeof id === 'string' && UUID.test(id) ? id : null);
 
 export function paintUrl(ownerId: string, id: string): string {
@@ -189,6 +191,7 @@ export function normalizeDecor(raw: unknown): Decor {
 	// An empty list is a choice; no list at all means a desk that was never decorated.
 	const chosen: unknown[] = Array.isArray(r.props) ? r.props : all.filter((id) => PROPS[id].starter);
 	const paint = (typeof r.paint === 'object' && r.paint !== null ? r.paint : {}) as Record<string, unknown>;
+	const scans = normalizeScans(r.scans);
 	return {
 		wall: pick(WALLS, r.wall),
 		wood: pick(WOODS, r.wood),
@@ -200,7 +203,8 @@ export function normalizeDecor(raw: unknown): Decor {
 		coat: pick(COATS, r.coat),
 		props: all.filter((id) => chosen.includes(id)), // catalogue order, no duplicates
 		paint: { back: paintId(paint.back), side: paintId(paint.side) },
-		layout: normalizeLayout(r.layout)
+		layout: normalizeLayout(r.layout, scans),
+		scans
 	};
 }
 

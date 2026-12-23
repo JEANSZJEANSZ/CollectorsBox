@@ -16,8 +16,9 @@
 			else open = false;
 		}, 5000);
 	}
+	/** While it plays, the first tap brings the volume back and the next one switches the sound off. */
 	function press() {
-		sound.toggle();
+		if (!sound.on || open) sound.toggle();
 		show();
 	}
 	onMount(() => {

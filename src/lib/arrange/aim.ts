@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { onTable, PIECES, pose, SURFACE_Y, type PieceId, type Places, type Spot } from '#lib/shared/pieces';
+import { onTable, pose, SURFACE_Y, type Piece, type PieceId, type Places, type Spot } from '#lib/shared/pieces';
 
 /** Screen rectangle, in pixels. */
 export interface Frame {
@@ -15,11 +15,9 @@ const TOUCH = 44;
 const corner = new THREE.Vector3();
 
 /** What a piece covers on screen. */
-export function frameOf(id: PieceId, now: Places, box: THREE.Box3 | undefined, camera: THREE.Camera, width: number, height: number): Frame | null {
-	const spot = now[id];
-	if (!spot) return null;
-	const p = pose(spot, now.table);
-	const { half, tall, kind } = PIECES[id];
+export function frameOf(piece: Piece, spot: Spot, table: Spot | null, box: THREE.Box3 | undefined, camera: THREE.Camera, width: number, height: number): Frame {
+	const p = pose(spot, table);
+	const { half, tall, kind } = piece;
 	const { min, max } = box ?? new THREE.Box3(new THREE.Vector3(-half[0], kind === 'wall' ? -half[1] : 0, kind === 'wall' ? 0 : -half[0]), new THREE.Vector3(half[0], kind === 'wall' ? half[1] : tall, kind === 'wall' ? 3 : half[0]));
 	const out: Frame = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
 	for (let i = 0; i < 8; i++) {
@@ -39,13 +37,13 @@ export function frameOf(id: PieceId, now: Places, box: THREE.Box3 | undefined, c
  * The piece meant by a touch at (x, y). `hit` is what is exactly under the finger, if anything.
  * That decides, except that a small thing close by comes before a big one, the rug or thin air.
  */
-export function pick(x: number, y: number, frames: Iterable<[PieceId, Frame]>, hit: PieceId | null): PieceId | null {
+export function pick(x: number, y: number, frames: Iterable<[PieceId, Frame, Piece]>, hit: PieceId | null): PieceId | null {
 	let near: PieceId | null = null;
 	let least = Infinity;
-	for (const [id, f] of frames) {
+	for (const [id, f, { flat }] of frames) {
 		const [w, h] = [f.right - f.left, f.bottom - f.top];
-		if (id === hit && !PIECES[id].flat && Math.max(w, h) < 2 * TOUCH) return id;
-		if (Math.min(w, h) >= TOUCH || PIECES[id].flat) continue;
+		if (id === hit && !flat && Math.max(w, h) < 2 * TOUCH) return id;
+		if (Math.min(w, h) >= TOUCH || flat) continue;
 		const [dx, dy] = [Math.abs(x - (f.left + f.right) / 2), Math.abs(y - (f.top + f.bottom) / 2)];
 		if (dx > Math.max(TOUCH, w) / 2 || dy > Math.max(TOUCH, h) / 2) continue;
 		if (Math.hypot(dx, dy) < least) {
@@ -87,8 +85,8 @@ function reach(ray: THREE.Ray, axis: 'x' | 'y' | 'z', at: number): THREE.Vector3
 }
 
 /** Where a ray from the camera wants a piece to be, on the first surface it meets that suits it. */
-export function aimAt(id: PieceId, ray: THREE.Ray, now: Places, turn: number): Spot | null {
-	const { kind, half } = PIECES[id];
+export function aimAt(piece: Piece, ray: THREE.Ray, now: Places, turn: number): Spot | null {
+	const { kind, half } = piece;
 	if (kind === 'beam') {
 		const p = reach(ray, 'z', -52);
 		return p && { on: 'beam', a: p.x, b: 0, turn };

@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
+	import { ScanFiles } from '#lib/scan/ScanFiles';
 	import { DeskStore } from '#lib/scene/desk.svelte.ts';
 	import InspectView from '#lib/scene/InspectView.svelte';
 	import type { View } from '#lib/scene/view';
@@ -15,6 +16,7 @@
 	// Read-only: their moves stay on this screen and are never saved to the owner's desk.
 	const store = untrack(() => (data.unavailable ? null : new DeskStore(data.items, { readOnly: true })));
 	const paint = untrack(() => (browser && !data.unavailable ? new PaintSession(data.owner.id, data.decor.paint) : undefined));
+	const scans = untrack(() => (data.unavailable ? undefined : new ScanFiles(data.owner.id)));
 	let inspecting = $state<ItemDTO | null>(null);
 	let view = $state<View>('room');
 	let toast = $state<string | null>(null);
@@ -43,6 +45,7 @@
 			decor={data.decor}
 			saver={null}
 			{paint}
+			{scans}
 			bind:view
 			streak={data.streak.current}
 			onInspect={(i: ItemDTO) => (inspecting = i)}

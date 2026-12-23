@@ -9,6 +9,7 @@
 	import type { Decor } from '#lib/shared/decor';
 	import Painter from '#lib/paint/Painter.svelte';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
+	import type { ScanFiles } from '#lib/scan/ScanFiles';
 	import { AmbienceClock, provideAmbience } from './ambience.svelte.ts';
 	import CameraRig from './CameraRig.svelte';
 	import DragController from './DragController.svelte';
@@ -34,6 +35,7 @@
 		cover,
 		paint,
 		arrange,
+		scans,
 		surface,
 		onready,
 		onfail,
@@ -51,6 +53,7 @@
 		cover: number;
 		paint?: PaintSession;
 		arrange?: Arranger;
+		scans?: ScanFiles;
 		/** What the roller or a piece is dragged over. */
 		surface: HTMLElement | undefined;
 		onready: () => void;
@@ -81,7 +84,7 @@
 <DragController />
 <Lights />
 <RoomSounds {decor} />
-<Room {decor} {paint} {arrange} {onready} {onfail} />
+<Room {decor} {paint} {arrange} {scans} {onready} {onfail} />
 {#if paint?.facing && surface}<Painter {paint} {surface} />{/if}
 {#if arrange?.on && surface}<Mover {arrange} {surface} />{/if}
 <!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->

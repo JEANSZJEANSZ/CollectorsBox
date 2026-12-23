@@ -131,3 +131,18 @@ test("a friend sees the owner's weather and has the sound button", async ({ brow
 	await annCtx.close();
 	await bobCtx.close();
 });
+
+test('a tap brings the volume back while the sound plays, and the next one stops it', async ({ page }) => {
+	await login(page);
+	const button = page.getByRole('button', { name: 'Sound', exact: true });
+	const volume = page.getByRole('slider', { name: 'Volume' });
+	await button.click();
+	await expect(volume).toBeVisible();
+	await page.mouse.click(200, 5); // anywhere else puts the slider away
+	await expect(volume).toBeHidden();
+	await button.dispatchEvent('click'); // as a finger does it, without hovering first
+	await expect(volume).toBeVisible();
+	await expect(button).toHaveAttribute('aria-pressed', 'true');
+	await button.dispatchEvent('click');
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+});

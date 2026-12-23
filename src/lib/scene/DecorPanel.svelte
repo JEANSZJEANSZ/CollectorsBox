@@ -3,6 +3,8 @@
 	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WEATHERS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import ArrangeTools from '#lib/arrange/ArrangeTools.svelte';
+	import type { ScanFiles } from '#lib/scan/ScanFiles';
+	import { freeSlot } from '#lib/shared/scans';
 	import { makeRoom, PIECES, PIECE_IDS } from '#lib/shared/pieces';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import PaintTools from '#lib/paint/PaintTools.svelte';
@@ -13,10 +15,11 @@
 		decor,
 		paint,
 		arrange,
+		scans,
 		height = $bindable(0),
 		onchange,
 		onclose
-	}: { decor: Decor; paint: PaintSession; arrange: Arranger; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
+	}: { decor: Decor; paint: PaintSession; arrange: Arranger; scans: ScanFiles; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
 
 	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant' | 'weather';
 	type Tab = Choice | 'props';
@@ -89,7 +92,17 @@
 		else arrange.stop();
 		panel.focus({ preventScroll: true });
 	}
-	const rearranged = $derived(JSON.stringify(decor.layout) !== JSON.stringify(opened.layout));
+	const rearranged = $derived(JSON.stringify([decor.layout, decor.scans]) !== JSON.stringify([opened.layout, opened.scans]));
+
+	/** Bringing in something real, on a screen of its own. */
+	let scanning = $state(false);
+	const slot = $derived(freeSlot(decor.scans));
+	function scanned({ glb, ...scan }: { glb: Uint8Array<ArrayBuffer>; name: string; height: number; half: number }) {
+		scanning = false;
+		// It comes in picked up, ready to be placed.
+		if (!arrange.on) move(true);
+		arrange.add({ id: scans.keep(glb), ...scan });
+	}
 
 	function openTab(id: Tab) {
 		tab = id;
@@ -133,8 +146,8 @@
 		failed = false;
 		asking = false;
 		try {
-			// Pictures first: the decor may only name paint the server already has.
-			const chosen = { ...decor, paint: await paint.save() };
+			// Files first: the decor may only name paint and scans the server already has.
+			const chosen = normalizeDecor({ ...decor, paint: await paint.save(), scans: await scans.save(decor.scans) });
 			const res = await fetch('/api/me/decor', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
@@ -190,7 +203,7 @@
 	{:else if paint.facing}
 		<PaintTools {paint} onback={() => face(null)} />
 	{:else if arrange.on}
-		<ArrangeTools {arrange} {decor} onback={() => move(false)} />
+		<ArrangeTools {arrange} {decor} onscan={slot && (() => (scanning = true))} onback={() => move(false)} />
 	{:else}
 		<button class="btn move" onclick={() => move(true)} disabled={busy}><Icon name="chair" />Arrange the room</button>
 		<div class="tabs" role="tablist" aria-label="What to change">
@@ -217,6 +230,7 @@
 						</label>
 					{/each}
 				</div>
+				<button class="btn roll" onclick={() => (scanning = true)} disabled={busy || !slot}><Icon name="scan" />Add something real</button>
 			{:else}
 				{@const part = tab}
 				{#if part === 'wall'}
@@ -239,6 +253,13 @@
 		</div>
 	{/if}
 </div>
+{#if scanning}
+	{#await import('#lib/scan/ScanStudio.svelte') then { default: ScanStudio }}
+		<ScanStudio onadd={scanned} onclose={() => (scanning = false)} />
+	{:catch}
+		<p class="slip toast" role="alert">That couldn't open. Check your connection. <button class="btn" onclick={() => (scanning = false)}>Close</button></p>
+	{/await}
+{/if}
 
 <style>
 	.hold { position: fixed; inset: 0; z-index: 54; }

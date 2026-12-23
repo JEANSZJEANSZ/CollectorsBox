@@ -12,6 +12,7 @@ Live at **[collectors-box.marqotone.space](https://collectors-box.marqotone.spac
 - **Make it your own.** Pick the wall, wood, box colours, lamp and plant, and add extras like a rug, fairy lights or a sleeping cat. Friends see it when they visit.
 - **Paint your walls.** Pick a colour and drag a roller over either wall, freehand. Paint goes on wet, dries matte, slips behind the plants and pictures, and stays exactly where you put it. Friends see your walls when they visit.
 - **Arrange your room.** Drag the furniture, plants and pictures wherever you like, turn them, or put them away in the basket. Nothing refuses to be placed: a piece slides round what is in the way. The cat stays on its chair. Friends see your arrangement when they visit.
+- **Bring in something real.** Scan a plushie with a phone app, open the GLB file, stand it up, cut the table away and say how tall it is. It is made small enough on your own device, then stands in the room like any other piece. Friends see it when they visit.
 - **Light that follows your clock.** Bright mornings, golden afternoons, and a lamp-lit desk at night.
 - **Weather you choose.** Rain on the glass, snow, fog, blossom, autumn leaves, or fireflies that come out at dusk. It changes the light in the room, and friends see it when they visit.
 - **Room sounds.** Rain, wind, birds, crickets and a crackling candle, all made in code. Off until you switch them on; the volume stays on your device.
@@ -69,6 +70,7 @@ src/
     capture/   photo decode, crop, cut-out, blur, encode and the capture screens
     paint/     painting the walls: strokes, undo, the roller and its tools
     arrange/   moving furniture about: dragging, the tag beside a piece, the basket
+    scan/      real things: opening a scan, cutting and shrinking it (in a worker), showing it in the room
     scene/     the 3D desk: shelf, boxes, items, trash can, camera and physics
     sound/     room sounds made with the Web Audio API, and the sound button
     server/    D1 access, auth, items, friends, invites, validation

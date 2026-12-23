@@ -2,7 +2,7 @@
 	import { T } from '@threlte/core';
 	import { Collider } from '@threlte/rapier';
 	import type { Decor } from '#lib/shared/decor';
-	import { PIECES, PIECE_IDS, places } from '#lib/shared/pieces';
+	import { pieceIds, pieceOf, places } from '#lib/shared/pieces';
 	import { DESK_D, DESK_W, WALL_H } from './constants';
 
 	// What keepsakes bump into. The furniture itself is drawn by the baked room.
@@ -26,12 +26,13 @@
 
 <!-- lamp -->
 <T.Group position={[34, 15, -26]}><Collider shape="cylinder" args={[15, 7]} /></T.Group>
-{#each PIECE_IDS as id (id)}
+{#each pieceIds(decor.scans) as id (id)}
 	{@const spot = now[id]}
-	{#if spot?.on === 'desk'}
-		{@const high = PIECES[id].tall / 2}
-		{#key `${spot.a} ${spot.b}`}
-			<T.Group position={[spot.a, high, spot.b]}><Collider shape="cylinder" args={[high, PIECES[id].half[0]]} /></T.Group>
+	{@const piece = pieceOf(id, decor.scans)}
+	{#if spot?.on === 'desk' && piece}
+		{@const high = piece.tall / 2}
+		{#key `${spot.a} ${spot.b} ${piece.half[0]} ${high}`}
+			<T.Group position={[spot.a, high, spot.b]}><Collider shape="cylinder" args={[high, piece.half[0]]} /></T.Group>
 		{/key}
 	{/if}
 {/each}

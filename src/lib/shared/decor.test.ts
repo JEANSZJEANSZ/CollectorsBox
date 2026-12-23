@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { BACKDROPS, BOX_SETS, COATS, DEFAULT_DECOR, LAMPS, PLANTS, PROPS, WALLS, WEATHERS, WOODS, normalizeDecor, paintUrl } from './decor';
 
 const starters = Object.entries(PROPS).flatMap(([id, p]) => (p.starter ? [id] : []));
-const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', backdrop: 'sky', weather: 'rain', coat: 'calico', props: ['rug', 'cat'], paint: { back: null, side: null }, layout: {} };
+const full = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'none', backdrop: 'sky', weather: 'rain', coat: 'calico', props: ['rug', 'cat'], paint: { back: null, side: null }, layout: {}, scans: {} };
 
 describe('normalizeDecor', () => {
 	test('keeps a valid decor', () => {
@@ -74,7 +74,8 @@ describe('catalogue', () => {
 			coat: 'ginger',
 			props: starters,
 			paint: { back: null, side: null },
-			layout: {}
+			layout: {},
+			scans: {}
 		});
 	});
 

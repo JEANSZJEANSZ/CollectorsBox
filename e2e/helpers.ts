@@ -70,7 +70,7 @@ export async function paintBackWall(page: Page, color: string): Promise<string> 
 }
 
 /** Encodes an RGB PNG from a per-pixel colour function. */
-function encodePng(w: number, h: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
+export function encodePng(w: number, h: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
 	const crcTable = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
