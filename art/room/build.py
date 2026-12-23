@@ -1,7 +1,9 @@
 """Builds the studio room and renders a still picture of it.
 
 blender -b --factory-startup -P art/room/build.py -- --bake --out DIR      (then art/room/pack.py DIR)
-blender -b --factory-startup -P art/room/build.py -- --out look.png [--samples 128] [--width 1080] [--height 1350] [--view room|desk|cat] [--time day|gold|night]
+blender -b --factory-startup -P art/room/build.py -- --thumbs --out DIR    (a small picture of each piece for the basket; before pack.py)
+blender -b --factory-startup -P art/room/build.py -- --close globe,guitar --out DIR    (one picture of each piece)
+blender -b --factory-startup -P art/room/build.py -- --out look.png [--more] [--coat grey] [--samples 128] [--width 1080] [--height 1350] [--view room|desk|cat] [--time day|gold|night]
 """
 import math
 import os
@@ -63,6 +65,29 @@ DARKFUR = mat('darkfur', '#c47c3c', .95)
 CHEST = mat('chest', '#fbeed6', .95)
 INK = mat('ink', '#4a2f22', .9)
 NOSE = mat('nose', '#b86a58', .7)
+
+
+def coat(name, fur, stripe, marks, chest, ink, nose, spots=()):
+    """Another colour for every part of the cat, by the ginger material it takes the place of."""
+    main = mat('fur-' + name, fur, .95, 'patches' if spots else 'plain', spots=spots)
+    return {FUR: main, TABBY: main if spots else mat('tabby-' + name, fur, .95, 'fur', 1, stripe), DARKFUR: main if spots else mat('darkfur-' + name, marks, .95),
+            CHEST: mat('chest-' + name, chest, .95), INK: mat('ink-' + name, ink, .9), NOSE: mat('nose-' + name, nose, .7)}
+
+
+# Closed eyes have to stay readable: dark lines on light fur, light lines on black. src/lib/shared/decor.ts has the same names.
+COATS = {
+    'grey': coat('grey', '#b3b0ae', '#77747a', '#6d6a70', '#f3efe8', '#3d3236', '#c07f80'),
+    'black': coat('black', '#46403f', '#3a3433', '#342e2e', '#625856', '#e6cfae', '#cf938b'),
+    'white': coat('white', '#f6ecdd', '#f1e5d3', '#f4e9d9', '#fffaf0', '#6b4a3c', '#e39a92'),
+    'calico': coat('calico', '#fbf1e2', None, None, '#fffaf0', '#4a2f22', '#d98a80', (
+        (((3.6, 16.4, 6.4), 6), '#4d4242'), (((14, 16.4, 6.4), 5.6), '#e0954f'), (((3.4, 13, -6), 5), '#4d4242'), (((-5.4, 15.4, -1), 5.6), '#e0954f'),
+        (((-13.4, 9.4, 4), 5.4), '#4d4242'), (((-5.4, 4.6, 8.4), 3.4), '#e0954f'), (((-17, 2.8, 2.4), 4.4), '#e0954f'), (((-10.5, 2.6, 13), 3.4), '#4d4242')))
+}
+
+
+def dress_cat(name):
+    for o in [o for o in scene.objects if o.get('group') == 'cat' and name in COATS]:
+        o.data.materials[0] = COATS[name][o.data.materials[0]]
 
 PETAL = leafmesh('petal', 3.4, 1.8, PINK, .2, .2)
 TULIP = leafmesh('tulip', 17, 3.4, LEAF2, .3, .4)
@@ -504,6 +529,9 @@ for i in range(120):
     at = (LEFT - R.uniform(70, 175), R.uniform(40, 330), R.uniform(-110, 210))
     leaf(MONSTERA if i % 3 else FIG, at, R.uniform(0, 6), R.uniform(-1, 1), R.uniform(.7, 1.5)).visible_camera = False
 
+import more  # noqa: E402  (last, so that nothing above changes)
+more.make()
+
 
 world = bpy.data.worlds.new('w')
 scene.world = world
@@ -558,13 +586,16 @@ for kind in ('OPTIX', 'CUDA'):
 # ---------------------------------------------------------------- camera and render
 if BAKE:
     import bake
-    bake.run(scene, TIMES, set_time, os.path.abspath(arg('out', 'baked')), arg('samples', 768), PIECES)
+    bake.run(scene, TIMES, set_time, os.path.abspath(arg('out', 'baked')), arg('samples', 768), {**PIECES, **more.MORE}, set(more.MORE), COATS)
     sys.exit()
 
 time = arg('time', 'day')
 set_time(time)
 color, power = TIMES[time][-1]
 sky = box((1, 230, 190), (LEFT - 12.5, 52, 6), mat('sky', color, 1, emit=power), 0)
+if '--more' not in argv:
+    for o in scene.objects:
+        o.hide_render = o.get('group') in more.MORE
 sky.visible_shadow = sky.visible_diffuse = sky.visible_glossy = False  # it must not block the sun
 cam = bpy.data.cameras.new('cam')
 cam.sensor_fit = 'VERTICAL'
@@ -579,11 +610,67 @@ else:
     cam.angle = math.radians(42)
     aim(co, (0, 150, 160), (0, 18, -14))
 scene.camera = co
+
+
+def clock_model():
+    """The app draws the clock in code, so that it can tell the time. This one is only for its small picture."""
+    with group('clock'):
+        facing(lathe([(0, 0), (10.3, 0), (10.3, 1.4), (9, 1.6), (0, 1.6)], (0, 0, 0), mat('clockrim', '#b9704c', .8), 60), (0, 0, 0))
+        facing(lathe([(9, 0), (0, 0)], (0, 0, 0), PAPER, 60, False), (0, 0, 1.7))
+        for i in range(12):
+            a = i / 12 * math.tau
+            box((.7, 1.8 if i % 3 == 0 else 1, .2), (math.sin(a) * 7.4, math.cos(a) * 7.4, 1.8), INK, 0, (0, 0, -a))
+        box((1.1, 4.8, .3), (-1.7, 1, 2.1), INK, .1, (0, 0, 1.05))
+        box((.8, 7, .3), (1.6, 2.6, 2.4), CORAL, .1, (0, 0, -.55))
+
+
+def close_up(name, folder, base=True):
+    """One piece in the empty room, as big as it fits. 'globe+table' shows the table as well."""
+    made = [o for o in scene.objects if 'group' in o.keys()]
+    for o in made:
+        o.hide_render = o['group'] not in (('base',) if base else ()) + tuple(name.split('+'))
+    sky.hide_render = not base
+    bpy.context.view_layer.update()
+    own = [o for o in made if o['group'] == name.split('+')[0]]
+    if name in more.MORE and more.MORE[name][2] < -35 and name != 'bunting':  # behind the desk: show it on the open floor
+        for o in own:
+            o.matrix_world = Matrix.Translation(P(-15, 0, 165)) @ o.matrix_world
+        bpy.context.view_layer.update()
+    corners = [o.matrix_world @ Vector(c) for o in own for c in o.bound_box]
+    low, high = [Vector([f(c[i] for c in corners) for i in range(3)]) for f in (min, max)]
+    middle, r = (low + high) / 2, (high - low).length / 2
+    cam.angle = math.radians(24)
+    co.location = middle + Vector((.42, -.78, .46)).normalized() * r / math.sin(math.radians(11.5 if base else 13.5))
+    co.rotation_euler = (middle - co.location).to_track_quat('-Z', 'Y').to_euler()
+    scene.render.filepath = os.path.join(os.path.abspath(folder), name + '.png')
+    bpy.ops.render.render(write_still=True)
+
+
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 scene.view_settings.exposure = .35
 scene.render.resolution_x, scene.render.resolution_y = arg('width', 1080), arg('height', 1350)
 scene.render.filepath = os.path.abspath(arg('out', 'look.png'))
+dress_cat(arg('coat', ''))
+if '--thumbs' in argv:
+    clock_model()
+    scene.render.resolution_x = scene.render.resolution_y = 240
+    set_time('day')
+    for o in scene.objects:
+        if o.type == 'LIGHT':  # the sun comes over the viewer's shoulder here, so nothing is in its own shade
+            o.data.energy *= .36 if o.data.type == 'SUN' else 1.4
+    for o in [o for o in scene.objects if o.get('group') == 'lights']:  # one swag is enough, or the bulbs are too small to see
+        x = sum((o.matrix_world @ Vector(c)).x for c in o.bound_box) * 12.5
+        if not LEFT + 91 < x < LEFT + 136:
+            bpy.data.objects.remove(o)
+    next(n for n in got('fairy').node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = .5
+    for name in [n for n in (*PIECES, *more.MORE, 'cat', 'mat', 'lights', 'clock') if n not in ('plant-cactus', 'plant-tulips')]:
+        close_up(name, os.path.join(arg('out', '.'), 'thumbs'), False)
+    sys.exit()
+if '--close' in argv:
+    for name in arg('close', '').split(','):
+        close_up(name, arg('out', '.'))
+    sys.exit()
 graph = bpy.context.evaluated_depsgraph_get()
 print('triangles', sum(len(i.object.data.polygons) * 2 for i in graph.object_instances if i.object.type == 'MESH'))
 bpy.ops.render.render(write_still=True)
