@@ -134,6 +134,7 @@ test("a friend sees the owner's weather and has the sound button", async ({ brow
 
 test('a tap brings the volume back while the sound plays, and the next one stops it', async ({ page }) => {
 	await login(page);
+	await expect(page.getByRole('button', { name: 'Tap to sit at the desk' })).toBeVisible({ timeout: 30_000 }); // the page answers taps by then
 	const button = page.getByRole('button', { name: 'Sound', exact: true });
 	const volume = page.getByRole('slider', { name: 'Volume' });
 	await button.click();
