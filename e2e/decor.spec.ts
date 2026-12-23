@@ -18,7 +18,7 @@ test('picked decor is saved with Done and is still there after a reload', async 
 	await panel.getByRole('radio', { name: 'Lilac' }).check();
 	await panel.getByRole('tab', { name: 'Extras' }).click();
 	await panel.getByRole('checkbox', { name: 'Wall clock' }).check();
-	await panel.getByRole('checkbox', { name: 'Rug' }).uncheck();
+	await panel.getByRole('checkbox', { name: 'Rug', exact: true }).uncheck();
 	await panel.getByRole('button', { name: 'Done' }).click();
 	await expect(panel).toBeHidden();
 
