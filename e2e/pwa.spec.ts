@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makeFriendsInDb, makeSignedInUser } from './previewAuth';
-import { makePng, seedItem } from './helpers';
+import { makePng, paintBackWall, seedItem } from './helpers';
 
 const BASE = 'http://localhost:4173';
 
@@ -20,6 +20,7 @@ test('installable, opens offline, queues a capture, and never stores friends\' i
 	// Service worker takes control.
 	await page.evaluate(() => navigator.serviceWorker.ready);
 	await seedItem(page, { title: 'cached' });
+	const ownPaint = await paintBackWall(page, '#2f6fb0');
 	await page.reload();
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 	await page.reload(); // now served and recorded through the service worker
@@ -31,6 +32,7 @@ test('installable, opens offline, queues a capture, and never stores friends\' i
 	await page.reload();
 	await expect(page.locator('canvas')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Tap to sit at the desk' })).toBeVisible({ timeout: 30_000 }); // the room came from the cache
+	expect(await page.evaluate(async (url) => (await fetch(url)).status, ownPaint)).toBe(200); // and so did the painted wall
 
 	// Capture offline: queued on the phone.
 	await page.getByRole('button', { name: /Snap something/ }).click();
@@ -53,13 +55,16 @@ test('installable, opens offline, queues a capture, and never stores friends\' i
 	const ownerId = await makeSignedInUser(ownerCtx, `owner-${stamp}`, BASE);
 	await owner.goto('/');
 	await seedItem(owner, { title: 'theirs' });
+	const theirPaint = await paintBackWall(owner, '#2f6fb0');
 	const visitorCtx = await browser.newContext();
 	const visitor = await visitorCtx.newPage();
 	const visitorId = await makeSignedInUser(visitorCtx, `visitor-${stamp}`, BASE);
 	await makeFriendsInDb(ownerId, visitorId);
 	await visitor.goto('/');
 	await visitor.evaluate(() => navigator.serviceWorker.ready);
+	const seen = visitor.waitForResponse((r) => r.url().endsWith(theirPaint) && r.ok());
 	await visitor.goto(`/u/${ownerId}`);
+	await seen;
 	await expect(visitor.locator('canvas')).toBeVisible();
 	await visitor.getByRole('button', { name: /Open DEC 2026 box/ }).dispatchEvent('click');
 	await visitor.waitForTimeout(2500);

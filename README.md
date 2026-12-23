@@ -10,6 +10,7 @@ Live at **[collectors-box.marqotone.space](https://collectors-box.marqotone.spac
 - **A desk with physics.** Keepsakes are 3D objects you can drag, drop and inspect up close. Wherever you leave them, the desk remembers.
 - **Monthly boxes.** Each month's things go in a labelled box on the shelf. Open a box to spread it out, put it back, tidy up, and switch between years.
 - **Make it your own.** Pick the wall, wood, box colours, lamp and plant, and add extras like a rug, fairy lights or a sleeping cat. Friends see it when they visit.
+- **Paint your walls.** Pick a colour and drag a roller over either wall, freehand. Paint goes on wet, dries matte, slips behind the plants and pictures, and stays exactly where you put it. Friends see your walls when they visit.
 - **Light that follows your clock.** Bright mornings, golden afternoons, and a lamp-lit desk at night.
 - **Daily streak.** A little desk calendar counts the days in a row you've added something.
 - **Friends.** Invite people with a link and visit their desks read only. Private items stay private.
@@ -63,6 +64,7 @@ With `DEV_LOGIN=1` in `.dev.vars`, you can sign in locally without Google. This 
 src/
   lib/
     capture/   photo decode, crop, cut-out, blur, encode and the capture screens
+    paint/     painting the walls: strokes, undo, the roller and its tools
     scene/     the 3D desk: shelf, boxes, items, trash can, camera and physics
     server/    D1 access, auth, items, friends, invites, validation
     offline/   upload queue for snaps taken without a connection
