@@ -11,7 +11,7 @@ Live at **[collectors-box.marqotone.space](https://collectors-box.marqotone.spac
 - **Monthly boxes.** Each month's things go in a labelled box on the shelf. Open a box to spread it out, put it back, tidy up, and switch between years.
 - **Make it your own.** Pick the wall, wood, box colours, lamp and plant, and add extras like a rug, fairy lights or a sleeping cat. Friends see it when they visit.
 - **Paint your walls.** Pick a colour and drag a roller over either wall, freehand. Paint goes on wet, dries matte, slips behind the plants and pictures, and stays exactly where you put it. Friends see your walls when they visit.
-- **Arrange your room.** Drag the furniture, plants and pictures wherever you like, turn them, or put them away in the basket. Nothing refuses to be placed: a piece slides round what is in the way. The cat stays on its chair. Friends see your arrangement when they visit.
+- **Arrange your room.** Drag the furniture, plants and pictures wherever you like, turn them, or put them away in the basket. Nothing refuses to be placed: a piece slides round what is in the way. The cat stays on its chair. The basket starts with more to take out, such as a bookshelf, a guitar, a telescope and a tea set, and the cat has five coats to choose from. Friends see your arrangement when they visit.
 - **Light that follows your clock.** Bright mornings, golden afternoons, and a lamp-lit desk at night.
 - **Daily streak.** A little desk calendar counts the days in a row you've added something.
 - **Friends.** Invite people with a link and visit their desks read only. Private items stay private.
