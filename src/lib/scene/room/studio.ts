@@ -11,6 +11,7 @@ import bDay from './b-day.webp?url';
 import bGold from './b-gold.webp?url';
 import bNight from './b-night.webp?url';
 import roomUrl from './room.bin?url';
+import shadowsUrl from './shadows.webp?url';
 
 /**
  * The studio, modelled and lit in Blender (art/room). Colour and light are stored apart, so walls and
@@ -41,6 +42,10 @@ export interface StudioPart {
 }
 export interface Studio {
 	parts: StudioPart[];
+	/** Where each movable piece was modelled, by group. */
+	anchors: Record<string, [number, number, number]>;
+	/** A new mesh with the soft shadow of one group: flat on the floor, or upright for a wall. */
+	shadow(group: string, upright: boolean): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 	/** Strength of the stored day, golden hour and night light. */
 	mix: THREE.Vector3;
 	dispose(): void;
@@ -206,13 +211,14 @@ function layerTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 const EXPOSURE = 1.6;
 
 export async function loadStudio(): Promise<Studio> {
-	const [packed, a, b] = await Promise.all([
+	const [packed, a, b, shadows] = await Promise.all([
 		fetch(roomUrl).then((r) => {
 			if (!r.ok) throw new Error(`room ${r.status}`);
 			return r.arrayBuffer();
 		}),
 		Promise.all(ATLAS.a.map((url, i) => picture(url, i === 0))),
-		Promise.all(ATLAS.b.map((url, i) => picture(url, i === 0)))
+		Promise.all(ATLAS.b.map((url, i) => picture(url, i === 0))),
+		picture(shadowsUrl, false)
 	]);
 	const bytes = new Uint8Array(packed);
 	// Some servers unpack gzip on the way; then it arrives ready to read.
@@ -224,6 +230,8 @@ export async function loadStudio(): Promise<Studio> {
 		span: number;
 		limit: number;
 		parts: PartInfo[];
+		pieces: Record<string, { at: [number, number, number]; width: number; cell: [number, number] }>;
+		grid: [columns: number, rows: number];
 	};
 	const start = 4 + length;
 	const mix = new THREE.Vector3(1, 0, 0);
@@ -254,13 +262,25 @@ export async function loadStudio(): Promise<Studio> {
 	});
 	return {
 		parts,
+		anchors: Object.fromEntries(Object.entries(info.pieces).map(([group, p]) => [group, p.at])),
+		shadow(group, upright) {
+			const { width, cell } = info.pieces[group];
+			const [columns, rows] = info.grid;
+			const plane = new THREE.PlaneGeometry(width, width);
+			if (!upright) plane.rotateX(-Math.PI / 2);
+			const { uv } = plane.attributes;
+			for (let i = 0; i < uv.count; i++) uv.setXY(i, (cell[0] + uv.getX(i)) / columns, (cell[1] + 1 - uv.getY(i)) / rows);
+			const mesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ alphaMap: shadows, color: '#2a1408', transparent: true, depthWrite: false }));
+			mesh.raycast = () => {};
+			return mesh;
+		},
 		mix,
 		dispose() {
 			for (const { mesh } of parts) {
 				mesh.geometry.dispose();
 				mesh.material.dispose();
 			}
-			for (const t of [...a, ...b]) t.dispose();
+			for (const t of [...a, ...b, shadows]) t.dispose();
 		}
 	};
 }

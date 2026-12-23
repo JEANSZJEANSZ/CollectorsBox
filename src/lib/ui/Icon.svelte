@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type IconName = 'close' | 'chevron-left' | 'chevron-right' | 'trash' | 'users' | 'camera' | 'copy' | 'share' | 'arrow-left' | 'image' | 'scissors' | 'undo' | 'brush' | 'home' | 'roller' | 'turn';
+	export type IconName = 'close' | 'chevron-left' | 'chevron-right' | 'trash' | 'users' | 'camera' | 'copy' | 'share' | 'arrow-left' | 'image' | 'scissors' | 'undo' | 'brush' | 'home' | 'roller' | 'turn' | 'chair' | 'basket' | 'rotate-left' | 'rotate-right' | 'search';
 </script>
 
 <script lang="ts">
@@ -66,5 +66,21 @@
 		<path d="M9.5 15h3v5.5h-3z" />
 	{:else if name === 'turn'}
 		<path d="M4 9h14M14 5l4 4-4 4M20 16H7M10.5 12.5L7 16l3.5 3.5" />
+	{:else if name === 'chair'}
+		<path d="M7 11V7.5A3.5 3.5 0 0 1 10.5 4h3A3.5 3.5 0 0 1 17 7.500V11" />
+		<path d="M7 14v-1.500a2 2 0 1 0-3 1.700V18h16v-3.800a2 2 0 1 0-3-1.700V14z" />
+		<path d="M6.5 18v2M17.5 18v2" />
+	{:else if name === 'basket'}
+		<path d="M3.5 10h17l-1.8 9.500H5.300z" />
+		<path d="M7.5 10a4.5 5.5 0 0 1 9 0M9 13.500v2.500M12 13.500v2.500M15 13.500v2.5" />
+	{:else if name === 'search'}
+		<circle cx="10.5" cy="10.5" r="6" />
+		<path d="M15 15l5.5 5.5M8 10.5h5M10.5 8v5" />
+	{:else if name === 'rotate-left'}
+		<path d="M5 5v5h5" />
+		<path d="M5.5 10a7.5 7.5 0 1 1-1 4.5" />
+	{:else if name === 'rotate-right'}
+		<path d="M19 5v5h-5" />
+		<path d="M18.5 10a7.5 7.5 0 1 0 1 4.5" />
 	{/if}
 </svg>

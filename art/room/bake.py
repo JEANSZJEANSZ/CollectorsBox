@@ -14,6 +14,10 @@ from mathutils import Matrix
 SIZE = {'a': (4096, 3072), 'b': (2048, 2048)}  # colour, light
 # Where the app's camera can be (app cm). Faces that turn away from all of these are never seen.
 CAMERAS = [(430, 330, 610), (900, 640, 1250), (60, 330, 900), (1100, 500, 300), (0, 190, 150), (-60, 260, 260), (60, 260, 260), (0, 400, 400)]
+# Pieces that move and turn can be seen from any side.
+ALL_ROUND = [(1500 * math.cos(a / 12 * math.tau), up, 1500 * math.sin(a / 12 * math.tau)) for a in range(12) for up in (150, 700, 1600)]
+TOGETHER = ('chair', 'cat')
+SHADOW = 160  # pixels across one soft shadow
 SEE_THROUGH = ('linen', 'shade', 'leaf', 'pink')
 TINTS = {'oak': 'wood', 'wall': 'wall', 'wall2': 'side', 'shade': 'shade', 'bulb': 'bulb', 'fairy': 'fairy'}
 
@@ -28,13 +32,13 @@ def tint_of(material):
 class Joined:
     """Objects merged into one mesh, remembering where each part came from."""
 
-    def __init__(self, name, objects, by_vertex, atlas, scene):
+    def __init__(self, name, objects, by_vertex, atlas, scene, turns=False):
         self.name, self.by_vertex, self.atlas = name, by_vertex, atlas
         graph = bpy.context.evaluated_depsgraph_get()
         co, opos, rnd, normal, loop_vert, poly_len, poly_mat, smooth, weight = [], [], [], [], [], [], [], [], []
         self.materials = []
         verts = 0
-        cams = np.array([(x / 100, -z / 100, y / 100) for x, y, z in CAMERAS])
+        cams = np.array([(x / 100, -z / 100, y / 100) for x, y, z in CAMERAS + (ALL_ROUND if turns else [])])
         for k, o in enumerate(objects):
             ev = o.evaluated_get(graph)
             me = ev.to_mesh()
@@ -188,7 +192,57 @@ def denoise(image, scene, folder):
     return clean
 
 
-def run(scene, times, set_time, out, samples):
+def soft_shadow(scene, parts, at, samples):
+    """How much one piece darkens what it stands on or hangs from the wall by: (picture, width in cm).
+    It has no direction, so it stays right wherever the piece goes and however it is turned."""
+    x, y, z = at
+    on_wall = z <= -100
+    co = np.concatenate([np.array([v.co for v in p.object.data.vertices]) for p in parts])[:, [0, 2, 1]] * (100, 100, -100) - at
+    near = co[co[:, 1] < 70] if not on_wall else co
+    reach = np.abs(near[:, [0, 1 if on_wall else 2]]).max()
+    half = float(min(reach, 60) + 14)
+    v = [(-half, -half), (half, -half), (half, half), (-half, half)]
+    if on_wall:
+        corners = [(x + a, y + b, z + .05) for a, b in v]
+    else:
+        corners = [(x + a, y + .05, z - b) for a, b in v]
+    me = bpy.data.meshes.new('catch')
+    me.from_pydata([(a / 100, -c / 100, b / 100) for a, b, c in corners], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name='bake')
+    uv.data.foreach_set('uv', [0, 0, 1, 0, 1, 1, 0, 1])
+    m = bpy.data.materials.new('catch')
+    m.use_nodes = True
+    me.materials.append(m)
+    o = bpy.data.objects.new('catch', me)
+    scene.collection.objects.link(o)
+    image = bpy.data.images.new('catch', SHADOW, SHADOW, float_buffer=True, is_data=True)
+    node = m.node_tree.nodes.new('ShaderNodeTexImage')
+    node.image = image
+    m.node_tree.nodes.active = node
+    for other in scene.objects:
+        other.hide_render = other is not o and other not in [p.object for p in parts]
+    scene.cycles.samples = samples
+    select([o])
+    bpy.ops.object.bake(type='AO', target='IMAGE_TEXTURES', margin=0)
+    a = np.empty(SHADOW * SHADOW * 4, np.float32)
+    image.pixels.foreach_get(a)
+    bpy.data.objects.remove(o)
+    return a.reshape(SHADOW, SHADOW, 4)[::-1, :, 0].copy(), half * 2
+
+
+def away_from_walls(parts):
+    """Metres to move a piece along x and z so that no part of it is inside a wall or the desk."""
+    co = np.concatenate([np.array([v.co for v in p.object.data.vertices]) for p in parts]) * (100, -100, 100)
+    (left, back, _), (right, _, _) = co.min(0), co.max(0)
+    x, z = max(0, -148 - left), max(0, -99.8 - back)
+    if x > 25 or z > 25:  # too big for its corner: light it out on the open floor
+        x, z = -148 - left, 38 - back
+    if x or z:
+        print('moved for its light', parts[0].group, round(x), round(z), flush=True)
+    return x / 100, z / 100
+
+
+def run(scene, times, set_time, out, samples, pieces):
     os.makedirs(out, exist_ok=True)
     bpy.context.view_layer.update()
     made = [o for o in scene.objects if 'group' in o.keys()]
@@ -207,7 +261,7 @@ def run(scene, times, set_time, out, samples):
             objects = [o for o in objects if o not in a]
             parts.append(Joined('base-b', objects, False, 'b', scene))
         else:
-            parts.append(Joined(f'{g}-{"v" if by_vertex else "b"}', objects, by_vertex, None if by_vertex else 'b', scene))
+            parts.append(Joined(f'{g}-{"v" if by_vertex else "b"}', objects, by_vertex, None if by_vertex else 'b', scene, g in pieces or g == 'cat'))
         parts[-1].group = g
         if g == 'base':
             for p in parts:
@@ -221,7 +275,6 @@ def run(scene, times, set_time, out, samples):
 
     base = [p for p in parts if p.group == 'base']
     extras = [p for p in parts if p.group != 'base']
-    plants = sorted({p.group for p in extras if p.group.startswith('plant')})
 
     def show(*names):
         for p in extras:
@@ -242,13 +295,25 @@ def run(scene, times, set_time, out, samples):
                 bake(p, what, scene, samples)
         show()  # extras can be switched off, so they must leave no shadow behind
         go(base)
-        everything = {p.group for p in extras} - set(plants)
-        show(*everything)
-        go([p for p in extras if p.group in everything])
-        for name in plants:
-            show(*everything, name)
-            go([p for p in extras if p.group == name])
+        for name in sorted({p.group for p in extras}):
+            show(*TOGETHER if name in TOGETHER else [name])  # pieces move apart, so none may keep another's shadow
+            todo = [p for p in extras if p.group == name]
+            # Leaves that reach into a wall would be stored as black, and stay black when the piece moves.
+            step = away_from_walls(todo) if name in pieces else (0, 0)
+            for p in todo:
+                p.object.location = (step[0], -step[1], 0)
+            go(todo)
+            for p in todo:
+                p.object.location = (0, 0, 0)
         print('baked', what, flush=True)
+
+    scene.world.light_settings.distance = .45
+    hidden = {o: o.hide_render for o in scene.objects}
+    shadows = {g: soft_shadow(scene, [p for p in extras if p.group == g], np.array(at, float), max(samples, 256)) for g, at in pieces.items()}
+    np.savez(os.path.join(out, 'shadows.npz'), **{g: a for g, (a, _) in shadows.items()})
+    for o, h in hidden.items():
+        o.hide_render = h
+    print('baked shadows', flush=True)
 
     for (atlas, what), image in pictures.items():
         if what != 'color':
@@ -298,5 +363,5 @@ def run(scene, times, set_time, out, samples):
             header.append({'key': key, 'group': p.group, 'tint': tint, 'atlas': p.atlas})
     np.savez(os.path.join(out, 'geometry.npz'), **arrays)
     with open(os.path.join(out, 'parts.json'), 'w') as fh:
-        json.dump({'times': list(times), 'parts': header}, fh)
+        json.dump({'times': list(times), 'parts': header, 'pieces': {g: {'at': list(at), 'shadow': shadows[g][1]} for g, at in pieces.items()}}, fh)
     print('triangles', sum(len(v) // 3 for k, v in arrays.items() if k.endswith('.index')), 'vertices', sum(len(v) for k, v in arrays.items() if k.endswith('.position')))

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { interactivity } from '@threlte/extras';
 	import { World } from '@threlte/rapier';
+	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
+	import Mover from '#lib/arrange/Mover.svelte';
 	import type { ItemDTO } from '#lib/shared/types';
 	import type { Decor } from '#lib/shared/decor';
 	import Painter from '#lib/paint/Painter.svelte';
@@ -29,6 +31,7 @@
 		view,
 		cover,
 		paint,
+		arrange,
 		surface,
 		onready,
 		onfail,
@@ -45,7 +48,8 @@
 		view: View;
 		cover: number;
 		paint?: PaintSession;
-		/** What the roller is dragged over, while a wall is being painted. */
+		arrange?: Arranger;
+		/** What the roller or a piece is dragged over. */
 		surface: HTMLElement | undefined;
 		onready: () => void;
 		onfail: () => void;
@@ -67,11 +71,12 @@
 	let trashHot = $state(false);
 </script>
 
-<CameraRig {view} {cover} {paint} />
+<CameraRig {view} {cover} {paint} {arrange} />
 <DragController />
 <Lights />
-<Room {decor} {paint} {onready} {onfail} />
+<Room {decor} {paint} {arrange} {onready} {onfail} />
 {#if paint?.facing && surface}<Painter {paint} {surface} />{/if}
+{#if arrange?.on && surface}<Mover {arrange} {surface} />{/if}
 <!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->
 <World gravity={GRAVITY} framerate={60}>
 	<PhysicsTune />

@@ -22,8 +22,10 @@ const paintIds = (decor: Decor) => Object.values(decor.paint).filter((id) => id 
 export async function saveDecor(env: AppEnv, userId: string, raw: unknown): Promise<Decor> {
 	const decor = normalizeDecor(raw);
 	const stored = await getDecor(env, userId);
-	// A copy of the app from before painting says nothing about paint; that must not wipe the walls.
-	if (typeof raw !== 'object' || raw === null || !('paint' in raw)) decor.paint = stored.paint;
+	// An older copy of the app says nothing about paint or moved furniture; that must not undo them.
+	const says = (what: string) => typeof raw === 'object' && raw !== null && what in raw;
+	if (!says('paint')) decor.paint = stored.paint;
+	if (!says('layout')) decor.layout = stored.layout;
 	const before = paintIds(stored);
 	const after = paintIds(decor);
 	const added = after.filter((id) => !before.includes(id));

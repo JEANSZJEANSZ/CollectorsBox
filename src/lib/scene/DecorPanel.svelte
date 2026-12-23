@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
+	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
+	import ArrangeTools from '#lib/arrange/ArrangeTools.svelte';
+	import { makeRoom, PIECES, PIECE_IDS } from '#lib/shared/pieces';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import PaintTools from '#lib/paint/PaintTools.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -8,10 +11,11 @@
 	let {
 		decor,
 		paint,
+		arrange,
 		height = $bindable(0),
 		onchange,
 		onclose
-	}: { decor: Decor; paint: PaintSession; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
+	}: { decor: Decor; paint: PaintSession; arrange: Arranger; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
 
 	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant';
 	type Tab = Choice | 'props';
@@ -77,6 +81,13 @@
 		paint.walls.side.clear();
 	}
 
+	function move(on: boolean) {
+		if (on) arrange.start();
+		else arrange.stop();
+		panel.focus({ preventScroll: true });
+	}
+	const rearranged = $derived(JSON.stringify(decor.layout) !== JSON.stringify(opened.layout));
+
 	function openTab(id: Tab) {
 		tab = id;
 	}
@@ -92,15 +103,20 @@
 
 	function choose(part: Choice, id: string) {
 		if (part === 'wall') pickedWall = true;
-		onchange(normalizeDecor({ ...decor, [part]: id }));
+		const next = normalizeDecor({ ...decor, [part]: id });
+		// Something may have been moved to where the desk plant stands. Picking one also takes it out of the basket.
+		if (part === 'plant' && next.layout.plant === null) delete next.layout.plant;
+		onchange(part === 'plant' && decor.plant === 'none' ? makeRoom(next, ['plant']) : next);
 	}
 	function toggle(id: PropId, on: boolean) {
-		onchange(normalizeDecor({ ...decor, props: on ? [...decor.props, id] : decor.props.filter((p) => p !== id) }));
+		const next = normalizeDecor({ ...decor, props: on ? [...decor.props, id] : decor.props.filter((p) => p !== id) });
+		// It may come back to a spot that something else has taken.
+		onchange(on ? makeRoom(next, PIECE_IDS.filter((p) => PIECES[p].prop === id)) : next);
 	}
 
 	function cancel() {
 		if (busy) return;
-		if (paint.dirty && !asking) {
+		if ((paint.dirty || rearranged) && !asking) {
 			asking = true;
 			return;
 		}
@@ -138,6 +154,7 @@
 		panel.focus({ preventScroll: true });
 		return () => {
 			paint.facing = null;
+			arrange.stop();
 			before?.focus?.({ preventScroll: true });
 		};
 	});
@@ -150,7 +167,7 @@
 	}}
 />
 <!-- Nothing more can be painted while saving or being asked about it. -->
-{#if (busy || asking) && paint.facing}<div class="hold"></div>{/if}
+{#if (busy || asking) && (paint.facing || arrange.on)}<div class="hold"></div>{/if}
 
 <div class="panel hem" role="dialog" aria-label="Decorate your desk" tabindex="-1" bind:this={panel} bind:offsetHeight={height}>
 	<header>
@@ -162,14 +179,17 @@
 
 	{#if asking}
 		<div class="ask" role="alertdialog" aria-labelledby="ask-paint">
-			<p id="ask-paint">Throw away your new paint?</p>
+			<p id="ask-paint">{paint.dirty ? (rearranged ? 'Throw away your new paint and arrangement?' : 'Throw away your new paint?') : 'Throw away your new arrangement?'}</p>
 			<!-- svelte-ignore a11y_autofocus -->
-			<button class="btn" autofocus onclick={() => (asking = false)}>Keep painting</button>
+			<button class="btn" autofocus onclick={() => (asking = false)}>{paint.dirty ? 'Keep painting' : 'Keep arranging'}</button>
 			<button class="btn plain" onclick={cancel}>Throw away</button>
 		</div>
 	{:else if paint.facing}
 		<PaintTools {paint} onback={() => face(null)} />
+	{:else if arrange.on}
+		<ArrangeTools {arrange} {decor} onback={() => move(false)} />
 	{:else}
+		<button class="btn move" onclick={() => move(true)} disabled={busy}><Icon name="chair" />Arrange the room</button>
 		<div class="tabs" role="tablist" aria-label="What to change">
 			{#each TABS as t (t.id)}
 				<button
@@ -228,6 +248,7 @@
 	.error { margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.2rem; background: #f6d9cb; font-size: 0.9rem; }
 	.ask { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; padding: 0.4rem 0 0.6rem; }
 	.ask p { margin: 0; flex: 1 0 100%; text-align: center; font: 600 1.05rem var(--hand); }
+	.move { flex: none; }
 	.roll { width: 100%; margin-top: 0.4rem; }
 	.covered { margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.6rem; border-radius: 0.2rem; background: var(--slip); font-size: 0.9rem; }
 	.tabs { display: flex; overflow-x: auto; flex: none; border-bottom: 1.5px dashed rgba(163, 85, 47, 0.45); }

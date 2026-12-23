@@ -3,19 +3,18 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import * as THREE from 'three';
+	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import type { PaintView } from '#lib/paint/wall';
 	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
-	import type { Vec3 } from '#lib/shared/types';
+	import { PIECES, PIECE_IDS, places, pose, type PieceId } from '#lib/shared/pieces';
 	import { useAmbience } from './ambience.svelte.ts';
-	import { FLOOR_Y } from './constants';
 	import Glow from './props/Glow.svelte';
-	import { glowTexture } from './props/surfaces';
 	import WallClock from './props/WallClock.svelte';
 	import { wallpaper } from './props/wallpaper';
 	import SkyPane from './SkyPane.svelte';
 	import { BAKED, loadStudio, PaintLayer, relativeTint, type Studio } from './room/studio';
 
-	let { decor, paint, onready, onfail }: { decor: Decor; paint?: PaintView; onready: () => void; onfail: () => void } = $props();
+	let { decor, paint, arrange, onready, onfail }: { decor: Decor; paint?: PaintView; arrange?: Arranger; onready: () => void; onfail: () => void } = $props();
 	const ambience = useAmbience();
 	const { scene, invalidate } = useThrelte();
 	const a = $derived(ambience.current);
@@ -26,6 +25,7 @@
 		loadStudio().then(
 			(s) => {
 				if (gone) return s.dispose();
+				build(s);
 				studio = s;
 				onready();
 			},
@@ -41,8 +41,66 @@
 		scene.background = null;
 	});
 
+	/** Where everything is now; a piece being dragged is under the finger. */
+	const now = $derived(arrange?.on ? arrange.places : places(decor));
+
+	/** One movable piece: the holder stands at its spot, the body is what lifts and sways when it is picked up. */
+	interface Holder {
+		id: PieceId;
+		at: THREE.Group;
+		body: THREE.Group;
+		shadows: { group: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }[];
+		lift: number;
+		/** Seconds since it was put down, for the small bounce. */
+		landed: number;
+		/** False until it has been put somewhere, so nothing flies in from the middle of the room. */
+		settled: boolean;
+	}
+	const holders = new Map<PieceId, Holder>();
+	const holderOf = (group: string): PieceId | null => (group === 'cat' ? 'chair' : group.startsWith('plant-') ? 'plant' : group in PIECES ? (group as PieceId) : null);
+	const SHADOW = 0.75;
+
+	function build(s: Studio) {
+		for (const id of PIECE_IDS) {
+			const holder: Holder = { id, at: new THREE.Group(), body: new THREE.Group(), shadows: [], lift: 0, landed: 9, settled: false };
+			holder.at.add(holder.body);
+			holders.set(id, holder);
+		}
+		for (const [group, [x, y, z]] of Object.entries(s.anchors)) {
+			const id = holderOf(group)!;
+			const holder = holders.get(id)!;
+			const { kind } = PIECES[id];
+			for (const part of s.parts) {
+				if (part.group !== group && !(group === 'chair' && part.group === 'cat')) continue;
+				// Plants on the beam keep the height they were modelled at.
+				part.mesh.position.sub(corner.set(x, kind === 'beam' ? 0 : y, z));
+				holder.body.add(part.mesh);
+			}
+			if (kind === 'beam') continue; // nothing near enough to fall on
+			const mesh = s.shadow(group, kind === 'wall');
+			mesh.renderOrder = PIECES[id].flat ? -2 : -1;
+			holder.at.add(mesh);
+			holder.shadows.push({ group, mesh });
+		}
+		for (const { id, body } of holders.values()) {
+			arrange?.bodies.set(id, body);
+			if (body.children.length) arrange?.boxes.set(id, new THREE.Box3().setFromObject(body, true));
+		}
+	}
+	const corner = new THREE.Vector3();
+	onDestroy(() => {
+		for (const { shadows } of holders.values())
+			for (const { mesh } of shadows) {
+				mesh.geometry.dispose();
+				mesh.material.dispose();
+			}
+	});
+
 	const has = (id: PropId) => decor.props.includes(id);
-	const shown = (group: string) => group === 'base' || (group.startsWith('plant-') ? group === `plant-${decor.plant}` : has(group as PropId));
+	const shown = (group: string) => {
+		if (group.startsWith('plant-')) return group === `plant-${decor.plant}`;
+		return holderOf(group) && group !== 'cat' ? true : group === 'base' || has(group as PropId);
+	};
 
 	const wall = $derived(WALLS[decor.wall]);
 	const paper = $derived(wallpaper(wall));
@@ -75,6 +133,7 @@
 			} else if (tint === 'bulb') uniforms.glow.value.set('#ffd9a0').multiplyScalar(0.3 + a.lampGlow);
 			else if (tint === 'fairy') uniforms.glow.value.set('#ffce85').multiplyScalar(0.55 + a.lampGlow * 0.7);
 		}
+		for (const { shadows } of holders.values()) for (const { group, mesh } of shadows) mesh.visible = shown(group);
 		invalidate();
 	});
 
@@ -110,7 +169,7 @@
 	});
 
 	// The cat breathes slowly, unless the viewer prefers less motion.
-	const CUSHION_Y = -25.4;
+	const CUSHION_Y = 44.6; // above the foot of its chair
 	let time = 0;
 	useTask((dt) => {
 		if (!studio || prefersReducedMotion.current) return;
@@ -124,35 +183,91 @@
 		}
 	});
 
-	// Extras can come and go, so their contact shadows are drawn here instead of stored.
-	const soft = glowTexture();
-	onDestroy(() => soft.dispose());
-	const shadows = $derived<[at: Vec3, size: number][]>([
-		...(has('mug') ? [[[15, 0.12, -24], 24] as [Vec3, number]] : []),
-		...(has('candle') ? [[[-6, 0.12, -26], 14] as [Vec3, number]] : []),
-		...(decor.plant !== 'none' ? [[[54, 0.12, -25], 19] as [Vec3, number]] : []),
-		...(has('books') ? [[[6, FLOOR_Y + 0.4, 110], 56] as [Vec3, number]] : [])
-	]);
+	// Pieces glide to where they belong. Pictures come off the wall towards the room, the rest is lifted up.
+	const LIFT = 5;
+	const parentOf = (id: PieceId) => (now[id]?.on === 'table' ? 'table' : null);
+	useTask((dt) => {
+		if (!studio) return;
+		const calm = prefersReducedMotion.current;
+		const step = Math.min(dt, 0.05);
+		const heldId = arrange?.held?.id;
+		for (const holder of holders.values()) {
+			const { id, at, body } = holder;
+			const spot = now[id];
+			if (!spot) {
+				at.visible = false;
+				holder.settled = false;
+				continue;
+			}
+			const to = pose(spot, now.table);
+			const held = !!heldId && (heldId === id || heldId === parentOf(id));
+			at.visible = true;
+			if (!holder.settled || calm) {
+				if (!holder.settled && !calm && arrange?.on) holder.lift = 22; // fresh from the basket: it drops in
+				at.position.set(to.x, to.y, to.z);
+				at.rotation.y = to.turn;
+				holder.settled = true;
+			}
+			const k = 1 - Math.exp(-step * (held ? 20 : 11));
+			const [mx, mz] = [(to.x - at.position.x) * k, (to.z - at.position.z) * k];
+			at.position.x += mx;
+			at.position.y += (to.y - at.position.y) * k;
+			at.position.z += mz;
+			at.rotation.y += Math.atan2(Math.sin(to.turn - at.rotation.y), Math.cos(to.turn - at.rotation.y)) * k;
+
+			const was = holder.lift;
+			holder.lift += ((held ? LIFT : 0) - was) * (1 - Math.exp(-step * 13));
+			if (was > 0.8 && holder.lift <= 0.8 && !held) holder.landed = 0;
+			holder.landed += step;
+			const wall = PIECES[id].kind === 'wall';
+			body.position.set(0, wall ? 0 : holder.lift, wall ? holder.lift : 0);
+			// Weight: it leans back against the way it is pulled, and gives a little when it lands.
+			const lean = (v: number) => THREE.MathUtils.clamp(v / Math.max(step, 0.001) / 900, -0.14, 0.14);
+			const [c, s] = [Math.cos(at.rotation.y), Math.sin(at.rotation.y)];
+			const [lx, lz] = held && !calm && !wall ? [mx * c - mz * s, mx * s + mz * c] : [0, 0];
+			const sway = 1 - Math.exp(-step * 9);
+			body.rotation.z += (lean(lx) - body.rotation.z) * sway;
+			body.rotation.x += (lean(-lz) - body.rotation.x) * sway;
+			const give = calm || holder.landed > 0.5 ? 0 : Math.sin(holder.landed * 22) * Math.exp(-holder.landed * 9) * 0.05;
+			if (!wall && PIECES[id].kind !== 'beam') body.scale.set(1 + give * 0.5, 1 - give, 1 + give * 0.5);
+
+			for (const { mesh } of holder.shadows) {
+				const high = holder.lift / LIFT;
+				if (wall) mesh.position.z = 0.4;
+				// On the rug a shadow has to lie on top of the pile.
+				else mesh.position.y = spot.on === 'floor' && id !== 'rug' && now.rug && Math.hypot(spot.a - now.rug.a, spot.b - now.rug.b) < 90 ? 2.4 : 0.4;
+				mesh.scale.setScalar(1 + high * 0.06);
+				mesh.material.opacity = SHADOW * Math.max(0.35, 1 - high * 0.35);
+			}
+		}
+		invalidate();
+	});
+	/** Carried by a piece instead of standing in the room by itself. */
+	const onto = (body: THREE.Object3D) => ({ ref }: { ref: THREE.Object3D }) => {
+		body.add(ref);
+		return () => body.remove(ref);
+	};
+	const clock = $derived(studio && holders.get('clock'));
+	const candle = $derived(studio && holders.get('candle'));
 </script>
 
 {#if studio}
-	{#each studio.parts as { mesh } (mesh.uuid)}
+	{#each studio.parts.filter((p) => !p.mesh.parent) as { mesh } (mesh.uuid)}
 		<T is={mesh} dispose={false} />
 	{/each}
-	{#each shadows as [position, size] (position.join())}
-		<T.Mesh {position} rotation.x={-Math.PI / 2} raycast={() => {}}>
-			<T.PlaneGeometry args={[size, size]} />
-			<T.MeshBasicMaterial map={soft} color="#2a1408" opacity={0.75} transparent depthWrite={false} />
-		</T.Mesh>
+	{#each [...holders.values()] as { id, at } (id)}
+		<T is={at} dispose={false} />
 	{/each}
 	<SkyPane />
-	{#if has('clock')}<WallClock />{/if}
 	<Glow position={[34, 29, -24]} size={95} color="#ffa24d" strength={a.lampGlow * 0.42} />
-	{#if has('candle') && a.lampGlow > 0.3}
-		<T.Mesh position={[-6, 8.6, -26]} scale={[0.75, 1.5, 0.75]} raycast={() => {}}>
-			<T.SphereGeometry args={[1, 8, 8]} />
-			<T.MeshBasicMaterial color="#ffe2a0" />
-		</T.Mesh>
-		<Glow position={[-6, 8.6, -25.4]} size={28} color="#ff9e48" strength={a.lampGlow * 0.7} />
+	{#if clock}<T.Group attach={onto(clock.body)}><WallClock /></T.Group>{/if}
+	{#if candle && a.lampGlow > 0.3}
+		<T.Group attach={onto(candle.body)}>
+			<T.Mesh position={[0, 8.6, 0]} scale={[0.75, 1.5, 0.75]} raycast={() => {}}>
+				<T.SphereGeometry args={[1, 8, 8]} />
+				<T.MeshBasicMaterial color="#ffe2a0" />
+			</T.Mesh>
+			<Glow position={[0, 8.6, 0.6]} size={28} color="#ff9e48" strength={a.lampGlow * 0.7} />
+		</T.Group>
 	{/if}
 {/if}

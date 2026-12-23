@@ -13,7 +13,7 @@ This replaces the earlier decision to leave the room out.
 ## How it works
 
 - `art/room/build.py` builds the room in the app's own coordinates, so the desk, shelf, boxes and physics stay where they are. App `(x, y, z)` in cm is Blender `(x, -z, y)` / 100.
-- The room itself (walls, floor, furniture, plants) is static. Its light is calculated once in Blender (Cycles) and saved as light textures for several times of day. The app blends between them by the clock, so the phone does almost no lighting work.
+- The room itself (walls, floor, desk, shelf, lamp) is static. Other pieces can be moved (see `2026-12-23-arrange-the-room.md`); each is lit alone and has its own soft shadow. Its light is calculated once in Blender (Cycles) and saved as light textures for several times of day. The app blends between them by the clock, so the phone does almost no lighting work.
 - Light is stored separately from colour, so "Make it your own" can still recolour walls, wood and lamp.
 - Boxes, keepsakes, streak calendar, trash can and the save moment stay live objects.
 

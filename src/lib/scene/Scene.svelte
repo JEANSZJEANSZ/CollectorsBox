@@ -2,6 +2,8 @@
 	import { Canvas } from '@threlte/core';
 	import { NeutralToneMapping } from 'three';
 	import { fade } from 'svelte/transition';
+	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
+	import PieceTag from '#lib/arrange/PieceTag.svelte';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import type { ItemDTO } from '#lib/shared/types';
 	import { BACKDROPS, DEFAULT_DECOR, type Decor } from '#lib/shared/decor';
@@ -19,6 +21,7 @@
 		view = $bindable('room'),
 		cover = 0,
 		paint,
+		arrange,
 		onInspect,
 		ontrash,
 		ontrashopen,
@@ -34,6 +37,8 @@
 		cover?: number;
 		/** The paint on the walls, and which wall is being painted. */
 		paint?: PaintSession;
+		/** Moving furniture about. */
+		arrange?: Arranger;
 		onInspect: (item: ItemDTO) => void;
 		ontrash: (item: ItemDTO) => void;
 		ontrashopen: () => void;
@@ -49,6 +54,7 @@
 	}
 
 	const painting = $derived(!!paint?.facing);
+	const arranging = $derived(!!arrange?.on);
 	let surface = $state<HTMLElement>();
 	let room = $state<'loading' | 'ready' | 'failed'>('loading');
 
@@ -76,6 +82,7 @@
 			{view}
 			{cover}
 			{paint}
+			{arrange}
 			{surface}
 			onready={() => (room = 'ready')}
 			onfail={() => (room = 'failed')}
@@ -96,15 +103,19 @@
 				<button class="btn" onclick={() => location.reload()}>Try again</button>
 			{/if}
 		</div>
-	{:else if view === 'room' && cover === 0 && !painting}
+	{:else if view === 'room' && cover === 0 && !painting && !arranging}
 		<button class="enter" data-look onpointerdown={(e) => (from = { x: e.clientX, y: e.clientY })} onclick={enter}>
 			<span class="slip">Tap to sit at the desk</span>
 		</button>
 	{/if}
-	<!-- Takes every touch while painting, so boxes and keepsakes can't be tapped by accident. -->
+	<!-- Takes every touch while painting or arranging, so boxes and keepsakes can't be tapped by accident. -->
 	{#if painting}<div class="surface" data-testid="paint-surface" bind:this={surface}></div>{/if}
+	{#if arrange && arranging}
+		<div class="surface moving" data-testid="arrange-surface" bind:this={surface}></div>
+		<PieceTag {arrange} {cover} />
+	{/if}
 	<!-- Accessible list of boxes: the same action as tapping a box on the shelf. -->
-	<ul class="boxes" inert={painting}>
+	<ul class="boxes" inert={painting || arranging}>
 		{#each keys as key (key)}
 			<li>
 				<button
@@ -126,6 +137,7 @@
 	}
 	.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; }
 	.surface { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+	.moving { cursor: default; }
 	.enter { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
 	.enter span { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.6rem); transform: translateX(-50%) rotate(-1deg); white-space: nowrap; font-size: 0.95rem; }
 	.enter:focus-visible { outline: 3px solid #3a2a20; outline-offset: -6px; }

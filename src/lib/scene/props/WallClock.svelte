@@ -28,8 +28,8 @@
 	onDestroy(() => face.dispose());
 </script>
 
-<!-- on the window wall, over the little plant shelf -->
-<T.Group position={[-149.5, 122, 112]} rotation.y={Math.PI / 2}>
+<!-- flat on a wall that faces z -->
+<T.Group position={[0, 0, 0.5]}>
 	<T.Mesh position={[0, 0, 0.8]} rotation.x={Math.PI / 2}>
 		<T.CylinderGeometry args={[R + 1.3, R + 1.3, 1.6, 28]} />
 		<T.MeshStandardMaterial color="#b9704c" roughness={0.8} />

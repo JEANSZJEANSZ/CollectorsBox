@@ -1,3 +1,5 @@
+import { normalizeLayout, type Layout } from './pieces';
+
 /**
  * The decor catalogue: every choice for "make it your own".
  * The first entry of each list is the default. Colours, labels and order are safe to change;
@@ -139,6 +141,8 @@ export interface Decor {
 	props: PropId[];
 	/** The id of each wall's saved paint, or null for a wall without any. */
 	paint: Record<WallSide, string | null>;
+	/** Where things have been moved to. */
+	layout: Layout;
 }
 
 function pick<K extends string>(list: Record<K, unknown>, id: unknown): K {
@@ -167,7 +171,8 @@ export function normalizeDecor(raw: unknown): Decor {
 		plant: pick(PLANTS, r.plant),
 		backdrop: pick(BACKDROPS, r.backdrop),
 		props: all.filter((id) => chosen.includes(id)), // catalogue order, no duplicates
-		paint: { back: paintId(paint.back), side: paintId(paint.side) }
+		paint: { back: paintId(paint.back), side: paintId(paint.side) },
+		layout: normalizeLayout(r.layout)
 	};
 }
 

@@ -16,7 +16,7 @@ afterAll(disposeTestEnv);
 let env: Awaited<ReturnType<typeof getTestEnv>>;
 let ana: App.SessionUser;
 let ben: App.SessionUser;
-const cosy: Decor = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'cactus', backdrop: 'lilac', props: ['rug', 'cat'], paint: { back: null, side: null } };
+const cosy: Decor = { wall: 'sage', wood: 'walnut', boxes: 'harvest', lamp: 'rose', plant: 'cactus', backdrop: 'lilac', props: ['rug', 'cat'], paint: { back: null, side: null }, layout: { chair: { on: 'floor', a: 60, b: 90, turn: 45 }, fern: null } };
 
 beforeEach(async () => {
 	env = await getTestEnv();
@@ -105,4 +105,11 @@ test('deleting a user deletes their decor', async () => {
 	await saveDecor(env, ana.id, cosy);
 	await getDb(env).delete(users).where(eq(users.id, ana.id));
 	expect(await getDb(env).select().from(decors)).toHaveLength(0);
+});
+
+test('a save that says nothing about the layout keeps it, and an empty one clears it', async () => {
+	await saveDecor(env, ana.id, cosy);
+	const { layout: _, ...older } = cosy;
+	expect((await saveDecor(env, ana.id, older)).layout).toEqual(cosy.layout);
+	expect((await saveDecor(env, ana.id, { ...cosy, layout: {} })).layout).toEqual({});
 });

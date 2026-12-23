@@ -72,7 +72,22 @@ for p in info['parts']:
     part['index'] = put(index.astype(np.uint32 if n > 65535 else np.uint16))
     parts.append(part)
 
-header = json.dumps({'origin': lo.tolist(), 'span': span, 'limit': LIMIT, 'parts': parts}).encode()
+# soft shadows, side by side; fading at the edges so no square shows
+shadows = np.load(os.path.join(src, 'shadows.npz'))
+COLUMNS = 6
+n = next(iter(shadows.values())).shape[0]
+sheet = np.zeros((-(-len(info['pieces']) // COLUMNS) * n, COLUMNS * n), np.float32)
+edge = np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / (n * .12), 0, 1)
+fade = np.outer(edge, edge) ** .5
+pieces = {}
+for i, (g, p) in enumerate(info['pieces'].items()):
+    r, c = divmod(i, COLUMNS)
+    sheet[r * n:(r + 1) * n, c * n:(c + 1) * n] = np.clip(1 - shadows[g], 0, 1) * fade
+    pieces[g] = {'at': p['at'], 'width': round(p['shadow'], 1), 'cell': [c, r]}
+Image.fromarray(byte(sheet)).convert('RGB').save(os.path.join(out, 'shadows.webp'), quality=88, method=6)
+grid = [COLUMNS, sheet.shape[0] // n]
+
+header = json.dumps({'pieces': pieces, 'grid': grid, 'origin': lo.tolist(), 'span': span, 'limit': LIMIT, 'parts': parts}).encode()
 header += b' ' * (-len(header) % 4)
 with open(os.path.join(out, 'room.bin'), 'wb') as fh:
     fh.write(gzip.compress(len(header).to_bytes(4, 'little') + header + b''.join(blobs), 9, mtime=0))

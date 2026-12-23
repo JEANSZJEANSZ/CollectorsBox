@@ -2,10 +2,12 @@
 	import { T } from '@threlte/core';
 	import { Collider } from '@threlte/rapier';
 	import type { Decor } from '#lib/shared/decor';
+	import { PIECES, PIECE_IDS, places } from '#lib/shared/pieces';
 	import { DESK_D, DESK_W, WALL_H } from './constants';
 
 	// What keepsakes bump into. The furniture itself is drawn by the baked room.
 	let { decor }: { decor: Decor } = $props();
+	const now = $derived(places(decor));
 </script>
 
 <!-- The room's own light is stored, so only moving things cast shadows; this sheet catches them. -->
@@ -24,12 +26,12 @@
 
 <!-- lamp -->
 <T.Group position={[34, 15, -26]}><Collider shape="cylinder" args={[15, 7]} /></T.Group>
-{#if decor.plant !== 'none'}
-	<T.Group position={[54, 10, -25]}><Collider shape="cylinder" args={[10, 5.5]} /></T.Group>
-{/if}
-{#if decor.props.includes('mug')}
-	<T.Group position={[15, 4, -24]}><Collider shape="cylinder" args={[4, 6.4]} /></T.Group>
-{/if}
-{#if decor.props.includes('candle')}
-	<T.Group position={[-6, 4, -26]}><Collider shape="cylinder" args={[4, 3.6]} /></T.Group>
-{/if}
+{#each PIECE_IDS as id (id)}
+	{@const spot = now[id]}
+	{#if spot?.on === 'desk'}
+		{@const high = PIECES[id].tall / 2}
+		{#key `${spot.a} ${spot.b}`}
+			<T.Group position={[spot.a, high, spot.b]}><Collider shape="cylinder" args={[high, PIECES[id].half[0]]} /></T.Group>
+		{/key}
+	{/if}
+{/each}

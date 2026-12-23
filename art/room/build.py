@@ -362,20 +362,31 @@ def hanging_plant(x, y, z, m, drop):
 
 
 def dress():
-    monstera(pot((-112, FLOOR, -62), 19, 30, CREAM, SOIL, 'round'), MONSTERA, STEM, 14, 1.05)
-    tree(pot((92, FLOOR, -66), 16, 27, TERRA, SOIL), 142, FIG, DARKW, 46)
-    snake(pot((96, FLOOR, -18), 11, 19, BLUE, SOIL, 'cyl'), BLADE, 12, 1.15)
-    fern(pot((-126, FLOOR, 104), 13, 34, OAK, SOIL, 'cyl'), FROND, STEM, 30, 36)
+    with group('monstera'):
+        monstera(pot((-112, FLOOR, -62), 19, 30, CREAM, SOIL, 'round'), MONSTERA, STEM, 14, 1.05)
+    with group('figtree'):
+        tree(pot((92, FLOOR, -66), 16, 27, TERRA, SOIL), 142, FIG, DARKW, 46)
+    with group('blades'):
+        snake(pot((96, FLOOR, -18), 11, 19, BLUE, SOIL, 'cyl'), BLADE, 12, 1.15)
+    with group('fern'):
+        fern(pot((-126, FLOOR, 104), 13, 34, OAK, SOIL, 'cyl'), FROND, STEM, 30, 36)
     # window sill
-    sill = -31.3
-    bush(pot((-139, sill, -44), 6, 10, TERRA, SOIL), SMALL, 34, 13, 14)
-    bush(pot((-139, sill, -20), 5, 9, CREAM, SOIL, 'round'), OLIVE, 40, 12, 18)
-    snake(pot((-139, sill, 30), 5.5, 9, BLUE, SOIL, 'cyl'), BLADE, 9, .42)
-    bush(pot((-139, sill, 56), 6.5, 10, TERRA, SOIL), POTHOS, 28, 15, 12)
+    sill = -33.3
+    with group('sill-1'):
+        bush(pot((-139, sill, -44), 6, 10, TERRA, SOIL), SMALL, 34, 13, 14)
+    with group('sill-2'):
+        bush(pot((-139, sill, -20), 5, 9, CREAM, SOIL, 'round'), OLIVE, 40, 12, 18)
+    with group('sill-3'):
+        snake(pot((-139, sill, 30), 5.5, 9, BLUE, SOIL, 'cyl'), BLADE, 9, .42)
+    with group('sill-4'):
+        bush(pot((-139, sill, 56), 6.5, 10, TERRA, SOIL), POTHOS, 28, 15, 12)
     # beam
-    hanging_plant(-116, 92, -52, TERRA, 62)
-    hanging_plant(-76, 114, -52, CREAM, 36)
-    hanging_plant(88, 104, -52, CREAM, 50)
+    with group('hanging-1'):
+        hanging_plant(-116, 92, -52, TERRA, 62)
+    with group('hanging-2'):
+        hanging_plant(-76, 114, -52, CREAM, 36)
+    with group('hanging-3'):
+        hanging_plant(88, 104, -52, CREAM, 50)
     # beside the month shelf
     box((26, 2.4, 20), (-84, 40, -89), OAK)
     fern(pot((-84, 41.2, -88), 7, 11, CREAM, SOIL, 'round'), FROND, STEM, 20, 20)
@@ -409,30 +420,38 @@ def dress():
     # the seat by the window
     with group('rug'):
         rug((-52, FLOOR, 74), 62, 46)
-    rattan_chair((-84, FLOOR, 66), .75)
+    with group('chair'):
+        rattan_chair((-84, FLOOR, 66), .75)
     with group('cat'):
         cat((-81, FLOOR + 44.6, 69), .75)
     # drum side table: woven sides, wooden top
-    for i in range(17):
-        h = 1.2 + i * 2
-        r = 13.2 + 1.6 * abs(h / 34 - .5) * 2
-        tube([(-32 + math.cos(a) * r, FLOOR + h, 104 + math.sin(a) * r) for a in [j / 24 * math.tau for j in range(24)]], 1.15, RATTAN, True)
-    lathe([(0, 33.5), (15.6, 33.5), (16, 34.2), (16, 35.4), (15.6, 36), (0, 36)], (-32, FLOOR, 104), OAK)
-    top = books((-34, FLOOR + 36, 103), [(20, 3, 14, '#5f7a63'), (17, 2.6, 13, '#d9905f')], .3)
-    lathe([(0, 0), (3, 0), (3.6, 2.6), (3.6, 7), (3.2, 7), (3.2, 6), (0, 6)], (-33, top, 103), CREAM)
+    with group('table'):
+        for i in range(17):
+            h = 1.2 + i * 2
+            r = 13.2 + 1.6 * abs(h / 34 - .5) * 2
+            tube([(-32 + math.cos(a) * r, FLOOR + h, 104 + math.sin(a) * r) for a in [j / 24 * math.tau for j in range(24)]], 1.15, RATTAN, True)
+        lathe([(0, 33.5), (15.6, 33.5), (16, 34.2), (16, 35.4), (15.6, 36), (0, 36)], (-32, FLOOR, 104), OAK)
+    with group('readings'):
+        top = books((-34, FLOOR + 36, 103), [(20, 3, 14, '#5f7a63'), (17, 2.6, 13, '#d9905f')], .3)
+        lathe([(0, 0), (3, 0), (3.6, 2.6), (3.6, 7), (3.2, 7), (3.2, 6), (0, 6)], (-33, top, 103), CREAM)
     with group('books'):
         books((6, FLOOR, 110), [(24, 3.6, 17, '#4f7f86'), (22, 3, 16, '#e0b25c'), (21, 4, 15, '#c9705a'), (17, 2.6, 13, '#efe2c6')], -.4)
     # watering can
-    x, z = 58, 88
-    lathe([(0, 0), (9, 0), (9.6, 1), (8, 17), (7.2, 18), (6.6, 17), (0, 16)], (x, FLOOR, z), ENAMEL)
-    tube([(x + 8, FLOOR + 4, z), (x + 17, FLOOR + 9, z), (x + 24, FLOOR + 21, z)], 1.3, ENAMEL)
-    lathe([(1.2, 0), (3.4, 4), (0, 4.4)], (x + 24, FLOOR + 20, z), ENAMEL)
-    tube([(x - 7, FLOOR + 16, z), (x - 16, FLOOR + 17, z), (x - 17, FLOOR + 7, z), (x - 9, FLOOR + 3, z)], .9, ENAMEL)
+    with group('can'):
+        x, z = 58, 88
+        lathe([(0, 0), (9, 0), (9.6, 1), (8, 17), (7.2, 18), (6.6, 17), (0, 16)], (x, FLOOR, z), ENAMEL)
+        tube([(x + 8, FLOOR + 4, z), (x + 17, FLOOR + 9, z), (x + 24, FLOOR + 21, z)], 1.3, ENAMEL)
+        lathe([(1.2, 0), (3.4, 4), (0, 4.4)], (x + 24, FLOOR + 20, z), ENAMEL)
+        tube([(x - 7, FLOOR + 16, z), (x - 16, FLOOR + 17, z), (x - 17, FLOOR + 7, z), (x - 9, FLOOR + 3, z)], .9, ENAMEL)
     # more green: behind the chair, beside the desk, and a little shelf on the window wall
-    tree(pot((-128, FLOOR, 22), 12, 22, TERRA, SOIL), 74, OLIVE_BIG, DARKW, 40, 1.1)
-    bush(pot((-76, FLOOR, -76), 12, 20, BLUE, SOIL, 'cyl'), POTHOS, 60, 24, 24, 1.5)
-    bush(pot((62, FLOOR, -80), 10, 17, CREAM, SOIL, 'round'), SMALL, 70, 22, 30, 1.8)
-    monstera(pot((98, FLOOR, 34), 10, 17, CREAM, SOIL, 'round'), MONSTERA, STEM, 9, .5)
+    with group('olive'):
+        tree(pot((-128, FLOOR, 22), 12, 22, TERRA, SOIL), 74, OLIVE_BIG, DARKW, 40, 1.1)
+    with group('pothos'):
+        bush(pot((-76, FLOOR, -76), 12, 20, BLUE, SOIL, 'cyl'), POTHOS, 60, 24, 24, 1.5)
+    with group('shrub'):
+        bush(pot((62, FLOOR, -80), 10, 17, CREAM, SOIL, 'round'), SMALL, 70, 22, 30, 1.8)
+    with group('monsterling'):
+        monstera(pot((98, FLOOR, 34), 10, 17, CREAM, SOIL, 'round'), MONSTERA, STEM, 9, .5)
     box((17, 2.4, 34), (LEFT + 8.5, 62, 117), OAK)
     c = pot((LEFT + 9, 63.2, 124), 6, 10, TERRA, SOIL)
     bush(c, POTHOS, 22, 13, 9)
@@ -442,9 +461,11 @@ def dress():
         vine([c, (x, 74, z), (x + 3, 62, z), (x + 3, 62 - R.uniform(14, 42), z)], POTHOS, STEM)
     snake(pot((LEFT + 9, 63.2, 107), 4.5, 7, BLUE, SOIL, 'cyl'), BLADE, 8, .36)
     # pictures over the shelf
-    with group('picture'):
+    with group('picture-1'):
         picture((-18, 100, BACK + 1.5), 28, 36, [(0, 4, 8, 8, '#e6b06a'), (-3, -8, 8, 5, '#7f9a6c'), (4, -10, 6, 4, '#c9705a')], OAK)
+    with group('picture-2'):
         picture((14, 94, BACK + 1.5), 22, 28, [(0, -3, 5, 7, '#7f9a6c'), (0, 5, 3.4, 3.4, '#d9856f')], DARKW)
+    with group('picture-3'):
         picture((44, 101, BACK + 1.5), 24, 24, [(0, 0, 7.5, 7.5, '#5f8d94'), (2.6, 1.6, 5.4, 5.6, '#f8f0dc')], OAK)
     # fairy lights along the beam
     with group('lights'):
@@ -457,6 +478,19 @@ def dress():
                 lathe([(0, -1), (.9, -.4), (.9, .4), (0, 1.2)], (px, py - 1.2, pz), fairy, 10)
 
 
+
+# Where each movable piece stands, and what it stands on. src/lib/shared/pieces.ts holds the same numbers.
+TABLE = FLOOR + 36
+PIECES = {
+    'chair': (-84, FLOOR, 66), 'table': (-32, FLOOR, 104), 'rug': (-52, FLOOR, 74), 'books': (6, FLOOR, 110), 'can': (58, FLOOR, 88),
+    'monstera': (-112, FLOOR, -62), 'figtree': (92, FLOOR, -66), 'blades': (96, FLOOR, -18), 'fern': (-126, FLOOR, 104),
+    'olive': (-128, FLOOR, 22), 'pothos': (-76, FLOOR, -76), 'shrub': (62, FLOOR, -80), 'monsterling': (98, FLOOR, 34),
+    'sill-1': (-139, -33.3, -44), 'sill-2': (-139, -33.3, -20), 'sill-3': (-139, -33.3, 30), 'sill-4': (-139, -33.3, 56),
+    'hanging-1': (-116, 92, -52), 'hanging-2': (-76, 114, -52), 'hanging-3': (88, 104, -52),
+    'picture-1': (-18, 100, BACK), 'picture-2': (14, 94, BACK), 'picture-3': (44, 101, BACK),
+    'mug': (15, 0, -24), 'candle': (-6, 0, -26), 'readings': (-32, TABLE, 104),
+    'plant-leafy': (54, 0, -25), 'plant-cactus': (54, 0, -25), 'plant-tulips': (54, 0, -25),
+}
 
 shell()
 curtains()
@@ -524,7 +558,7 @@ for kind in ('OPTIX', 'CUDA'):
 # ---------------------------------------------------------------- camera and render
 if BAKE:
     import bake
-    bake.run(scene, TIMES, set_time, os.path.abspath(arg('out', 'baked')), arg('samples', 768))
+    bake.run(scene, TIMES, set_time, os.path.abspath(arg('out', 'baked')), arg('samples', 768), PIECES)
     sys.exit()
 
 time = arg('time', 'day')

@@ -4,12 +4,14 @@
 	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import * as THREE from 'three';
+	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import type { PaintView } from '#lib/paint/wall';
+	import type { WallSide } from '#lib/shared/decor';
 	import { useInteraction } from './interaction';
 	import { askForTilt, createTilt, MAX_PITCH, MAX_YAW } from './tilt';
 	import { blendShots, deskShot, roomShot, wallShot, type Shot, type View } from './view';
 
-	let { view, cover, paint }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number; paint?: PaintView } = $props();
+	let { view, cover, paint, arrange }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number; paint?: PaintView; arrange?: Arranger } = $props();
 	const { size } = useThrelte();
 	const interaction = useInteraction();
 	const TARGET = new THREE.Vector3();
@@ -17,10 +19,12 @@
 	const TOP = 64;
 	const BOTTOM = 124;
 
-	/** A wall being painted comes before the room or the desk. */
-	const place = $derived(paint?.facing ?? view);
+	/** A wall being painted comes before the room or the desk. 'close' is the desk, seen above the panel. */
+	const place = $derived(paint?.facing ?? (arrange?.on ? (arrange.near ? 'close' : 'room') : view));
+	/** The view holds still under a roller, or a piece being moved. */
+	const still = $derived(!!paint?.facing || !!arrange?.on);
 	/** Where the camera is or is gliding to, and how far along it is. */
-	let to = untrack(() => place);
+	let to: WallSide | View | 'close' = untrack(() => place);
 	const glide = new Tween(1, { duration: 1500, easing: cubicInOut });
 	/** `lift` is how much of the picture's shift above the panel applies: all of it, except at the desk. */
 	type Frame = { shot: Shot; lift: number };
@@ -38,6 +42,7 @@
 
 	function frame(aspect: number, free: number): Frame {
 		if (to === 'desk') return { shot: deskShot(aspect), lift: 0 };
+		if (to === 'close') return { shot: deskShot(aspect), lift: 1 };
 		return { shot: to === 'room' ? roomShot(aspect, free) : wallShot(to, aspect, free), lift: 1 };
 	}
 
@@ -55,7 +60,7 @@
 			drag = looks(e.target) ? { x: e.clientX, y: e.clientY } : null;
 		};
 		const onmove = (e: PointerEvent) => {
-			if (!drag || paint?.facing || interaction.pressed || interaction.drag) return;
+			if (!drag || still || interaction.pressed || interaction.drag) return;
 			// The whole room can be turned much further than the desk.
 			const far = view === 'room' ? 5 : 1;
 			yawTarget = THREE.MathUtils.clamp(-(e.clientX - drag.x) * 0.0006 * far, -MAX_YAW * far, MAX_YAW * far);
@@ -110,8 +115,7 @@
 
 	useTask((dt) => {
 		if (!cam) return;
-		const still = to === 'back' || to === 'side';
-		// The wall holds still under the roller: no looking round, by drag or by tilt.
+		// No looking round, by drag or by tilt.
 		if (still) yawTarget = pitchTarget = 0;
 		const k = still && prefersReducedMotion.current ? 1 : 1 - Math.exp(-dt * 6);
 		yaw += (yawTarget - yaw) * k;
