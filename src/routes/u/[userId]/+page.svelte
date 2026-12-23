@@ -8,6 +8,7 @@
 	import YearSwitcher from '#lib/scene/YearSwitcher.svelte';
 	import type { ItemDTO } from '#lib/shared/types';
 	import Icon from '#lib/ui/Icon.svelte';
+	import SoundButton from '#lib/sound/SoundButton.svelte';
 
 	let { data } = $props();
 
@@ -63,6 +64,7 @@
 			<span class="spacer"></span>
 		{/if}
 	</header>
+	<SoundButton />
 	<div class="yearbar"><YearSwitcher {store} /></div>
 	<div class="bottom"><a class="btn" href="/">Back to my desk</a></div>
 

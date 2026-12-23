@@ -6,6 +6,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import * as THREE from 'three';
 	import type { ItemDTO } from '#lib/shared/types';
+	import { sound } from '#lib/sound/sound.svelte.ts';
 	import type { DeskStore } from './desk.svelte';
 	import { DRAG_Y, OPEN_BOX_POS, TRASH_POS } from './constants';
 	import { cardHalfExtents, colliderPointsFor } from './geometry/card';
@@ -96,11 +97,18 @@
 		if (store.setRestPose(item.id, p, q)) onrest();
 	}
 
+	function landed() {
+		if (falling) sound.tap();
+		falling = false;
+	}
+
 	// ---- interaction ----
 	let longPress: ReturnType<typeof setTimeout> | null = null;
 	let inspecting = false;
 	let dragging = false;
 	let userMoved = false;
+	/** Let go of, and not landed yet. */
+	let falling = false;
 	let lastTap = 0;
 	let drop: { t: number; from: [number, number, number] } | null = null;
 	const dropTask = useTask(
@@ -160,6 +168,7 @@
 				if (!body) return;
 				if (dragging) {
 					dragging = false;
+					falling = !inTrash;
 					if (inTrash) {
 						const t = body.translation();
 						drop = { t: 0, from: [t.x, t.y, t.z] };
@@ -197,6 +206,7 @@
 		angularVelocity={init.spin}
 		oncreate={created}
 		onsleep={sleptNow}
+		oncollisionenter={landed}
 	>
 		{#if init.hull}
 			<Collider shape="convexHull" args={[init.hull]} density={0.1} friction={0.6} restitution={0.1} />

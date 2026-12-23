@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/ui/Icon.svelte';
+	import SoundButton from '#lib/sound/SoundButton.svelte';
 	import { browser, dev } from '$app/env';
 	import { onMount, untrack } from 'svelte';
 	import CaptureFlow from '#lib/capture/ui/CaptureFlow.svelte';
@@ -205,6 +206,8 @@
 		<a class="patch" href="/friends" aria-label="Friends"><Icon name="users" /></a>
 	</div>
 </header>
+
+<SoundButton />
 
 {#if rejected.length > 0 && !decorating}
 	<button

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type IconName = 'close' | 'chevron-left' | 'chevron-right' | 'trash' | 'users' | 'camera' | 'copy' | 'share' | 'arrow-left' | 'image' | 'scissors' | 'undo' | 'brush' | 'home' | 'roller' | 'turn' | 'chair' | 'basket' | 'rotate-left' | 'rotate-right' | 'search';
+	export type IconName = 'close' | 'chevron-left' | 'chevron-right' | 'trash' | 'users' | 'camera' | 'copy' | 'share' | 'arrow-left' | 'image' | 'scissors' | 'undo' | 'brush' | 'home' | 'roller' | 'turn' | 'chair' | 'basket' | 'rotate-left' | 'rotate-right' | 'search' | 'sound' | 'sound-off';
 </script>
 
 <script lang="ts">
@@ -76,6 +76,12 @@
 	{:else if name === 'search'}
 		<circle cx="10.5" cy="10.5" r="6" />
 		<path d="M15 15l5.5 5.5M8 10.5h5M10.5 8v5" />
+	{:else if name === 'sound'}
+		<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+		<path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18.3 6.8a7.4 7.4 0 0 1 0 10.4" />
+	{:else if name === 'sound-off'}
+		<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+		<path d="M16 9.8l4.5 4.4M20.5 9.8L16 14.2" />
 	{:else if name === 'rotate-left'}
 		<path d="M5 5v5h5" />
 		<path d="M5.5 10a7.5 7.5 0 1 1-1 4.5" />

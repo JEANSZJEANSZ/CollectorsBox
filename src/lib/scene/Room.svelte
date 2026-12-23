@@ -7,11 +7,13 @@
 	import type { PaintView } from '#lib/paint/wall';
 	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
 	import { PIECES, PIECE_IDS, places, pose, type PieceId } from '#lib/shared/pieces';
+	import { sound } from '#lib/sound/sound.svelte.ts';
 	import { useAmbience } from './ambience.svelte.ts';
 	import Glow from './props/Glow.svelte';
 	import WallClock from './props/WallClock.svelte';
 	import { wallpaper } from './props/wallpaper';
 	import SkyPane from './SkyPane.svelte';
+	import Outside from './weather/Outside.svelte';
 	import { BAKED, loadStudio, PaintLayer, relativeTint, type Studio } from './room/studio';
 
 	let { decor, paint, arrange, onready, onfail }: { decor: Decor; paint?: PaintView; arrange?: Arranger; onready: () => void; onfail: () => void } = $props();
@@ -110,8 +112,12 @@
 	});
 
 	$effect(() => {
+		const glow = ambience.lightning * 0.07;
+		studio?.mix.set(a.bake[0] + glow, a.bake[1], a.bake[2] + glow);
+		invalidate();
+	});
+	$effect(() => {
 		if (!studio) return;
-		studio.mix.set(...a.bake);
 		const warm = new THREE.Color(LAMPS[decor.lamp].glow);
 		for (const { group, tint, mesh } of studio.parts) {
 			mesh.visible = shown(group);
@@ -164,7 +170,7 @@
 	const night = new THREE.Color();
 	$effect(() => {
 		const b = BACKDROPS[decor.backdrop];
-		scene.background = day.set(b.day).lerp(night.set(b.night), a.bake[2]).clone();
+		scene.background = day.set(b.day).lerp(night.set(b.night), a.bake[2] - a.lamplit * 0.6).clone();
 		invalidate();
 	});
 
@@ -217,7 +223,10 @@
 
 			const was = holder.lift;
 			holder.lift += ((held ? LIFT : 0) - was) * (1 - Math.exp(-step * 13));
-			if (was > 0.8 && holder.lift <= 0.8 && !held) holder.landed = 0;
+			if (was > 0.8 && holder.lift <= 0.8 && !held) {
+				holder.landed = 0;
+				sound.thud();
+			}
 			holder.landed += step;
 			const wall = PIECES[id].kind === 'wall';
 			body.position.set(0, wall ? 0 : holder.lift, wall ? holder.lift : 0);
@@ -259,6 +268,7 @@
 		<T is={at} dispose={false} />
 	{/each}
 	<SkyPane />
+	<Outside weather={decor.weather} />
 	<Glow position={[34, 29, -24]} size={95} color="#ffa24d" strength={a.lampGlow * 0.42} />
 	{#if clock}<T.Group attach={onto(clock.body)}><WallClock /></T.Group>{/if}
 	{#if candle && a.lampGlow > 0.3}

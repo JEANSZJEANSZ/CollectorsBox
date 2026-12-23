@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { interactivity } from '@threlte/extras';
 	import { World } from '@threlte/rapier';
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import Mover from '#lib/arrange/Mover.svelte';
 	import type { ItemDTO } from '#lib/shared/types';
+	import RoomSounds from '#lib/sound/RoomSounds.svelte';
 	import type { Decor } from '#lib/shared/decor';
 	import Painter from '#lib/paint/Painter.svelte';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
@@ -62,7 +64,11 @@
 	} = $props();
 
 	interactivity();
-	provideAmbience(new AmbienceClock());
+	const ambience = provideAmbience(new AmbienceClock(untrack(() => decor.weather)));
+	$effect.pre(() => {
+		const { weather } = decor;
+		untrack(() => ambience.setWeather(weather));
+	});
 	const interaction = new Interaction();
 	provideInteraction(interaction);
 	$effect(() => {
@@ -74,6 +80,7 @@
 <CameraRig {view} {cover} {paint} {arrange} />
 <DragController />
 <Lights />
+<RoomSounds {decor} />
 <Room {decor} {paint} {arrange} {onready} {onfail} />
 {#if paint?.facing && surface}<Painter {paint} {surface} />{/if}
 {#if arrange?.on && surface}<Mover {arrange} {surface} />{/if}
