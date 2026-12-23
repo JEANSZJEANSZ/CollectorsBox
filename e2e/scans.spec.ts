@@ -93,6 +93,8 @@ test('something real comes in, stays, and a friend sees it', async ({ browser })
 	const eve = await (await browser.newContext()).newPage();
 	await login(eve, `eve-${stamp}`);
 	expect((await eve.request.get(`/api/images/u/${user.id}/scan/${scans['scan-1'].id}.glb`)).status()).toBe(404);
+	// Rooms left open keep drawing, and slow down every test after this one.
+	for (const page of [ana, ben, eve]) await page.context().close();
 });
 
 test('rename, delete, undo, and changing your mind', async ({ page }) => {
