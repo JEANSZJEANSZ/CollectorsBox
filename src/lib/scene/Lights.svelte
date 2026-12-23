@@ -24,7 +24,7 @@
 <T.DirectionalLight
 	bind:ref={sun}
 	color={a.sunColor}
-	intensity={a.sunIntensity}
+	intensity={a.sunIntensity + ambience.lightning * 0.4}
 	position={a.sunPos}
 	castShadow
 	shadow.mapSize={[1024, 1024]}

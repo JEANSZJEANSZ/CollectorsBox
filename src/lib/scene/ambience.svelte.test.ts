@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import * as THREE from 'three';
 import { AmbienceClock, ambienceAt, type Ambience } from './ambience.svelte.ts';
+import { weathered } from './weather/light';
 
 const DAY = 1440;
 const all = Array.from({ length: DAY }, (_, m) => ambienceAt(m));
@@ -134,6 +135,19 @@ describe('AmbienceClock', () => {
 		document.dispatchEvent(new Event('visibilitychange'));
 		expect(clock.minutes).toBe(20 * 60 + 15);
 		expect(clock.current).toEqual(ambienceAt(20 * 60 + 15));
+		stop();
+	});
+
+	test('starts in the weather it is given, and a change of weather does not jump', async () => {
+		let clock!: AmbienceClock;
+		const stop = $effect.root(() => {
+			clock = new AmbienceClock('rain');
+		});
+		await Promise.resolve();
+		const before = clock.current;
+		expect(before).toEqual(weathered(ambienceAt(720), 'rain'));
+		clock.setWeather('snow');
+		expect(clock.current).toEqual(before); // the fade starts here; it needs a browser's frames to go on
 		stop();
 	});
 

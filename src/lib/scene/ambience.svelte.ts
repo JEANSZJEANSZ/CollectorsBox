@@ -1,7 +1,9 @@
 import { getContext, setContext } from 'svelte';
+import { Tween } from 'svelte/motion';
 import { dev } from '$app/env';
 import { Color } from 'three';
 import type { Vec3 } from '#lib/shared/types';
+import { weathered, type Weather } from './weather/light';
 
 /** Everything the scene needs to know about the light at one moment. Colours are #rrggbb. */
 export interface Ambience {
@@ -23,6 +25,8 @@ export interface Ambience {
 	stars: number;
 	/** 0 to 1, how much a low sun warms the sky in the window. */
 	wallLight: number;
+	/** 0 to 1, how much of the sky in the window is covered by clouds. */
+	clouds: number;
 	/** How much of the room's stored day, golden hour and night light to use. */
 	bake: Vec3;
 }
@@ -50,6 +54,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#25305c',
 			stars: 1,
 			wallLight: 0.12,
+			clouds: 0,
 			bake: [0, 0, 1]
 		}
 	],
@@ -71,6 +76,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#f6b79c',
 			stars: 0.1,
 			wallLight: 0.2,
+			clouds: 0,
 			bake: [0.3, 0.2, 0.5]
 		}
 	],
@@ -92,6 +98,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#fdeccb',
 			stars: 0,
 			wallLight: 0.45,
+			clouds: 0,
 			bake: [0.85, 0.12, 0]
 		}
 	],
@@ -113,6 +120,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#dff1f7',
 			stars: 0,
 			wallLight: 0.3,
+			clouds: 0,
 			bake: [1.05, 0, 0]
 		}
 	],
@@ -134,6 +142,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#fce3b4',
 			stars: 0,
 			wallLight: 0.5,
+			clouds: 0,
 			bake: [0.9, 0.15, 0]
 		}
 	],
@@ -155,6 +164,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#ffd27d',
 			stars: 0,
 			wallLight: 0.9,
+			clouds: 0,
 			bake: [0, 1, 0]
 		}
 	],
@@ -176,6 +186,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#ee8f7c',
 			stars: 0.2,
 			wallLight: 0.2,
+			clouds: 0,
 			bake: [0.04, 0.24, 0.72]
 		}
 	],
@@ -197,6 +208,7 @@ const KEYFRAMES: [hour: number, light: Ambience][] = [
 			skyBottom: '#34396c',
 			stars: 0.85,
 			wallLight: 0.12,
+			clouds: 0,
 			bake: [0, 0, 1]
 		}
 	]
@@ -218,6 +230,11 @@ export function ambienceAt(minutesOfDay: number): Ambience {
 	const linear = ((m - startHour * 60 + DAY) % DAY) / span;
 	const k = linear * linear * (3 - 2 * linear);
 
+	return mixAmbience(a, b, k);
+}
+
+/** Part of the way from the light `a` (k = 0) to the light `b` (k = 1). */
+export function mixAmbience(a: Ambience, b: Ambience, k: number): Ambience {
 	const num = (x: number, y: number) => x + (y - x) * k;
 	// three blends in linear light, so mixes stay clean instead of going muddy.
 	const color = (x: string, y: string) => `#${from.set(x).lerp(to.set(y), k).getHexString()}`;
@@ -236,6 +253,7 @@ export function ambienceAt(minutesOfDay: number): Ambience {
 		skyBottom: color(a.skyBottom, b.skyBottom),
 		stars: num(a.stars, b.stars),
 		wallLight: num(a.wallLight, b.wallLight),
+		clouds: num(a.clouds, b.clouds),
 		bake: [num(a.bake[0], b.bake[0]), num(a.bake[1], b.bake[1]), num(a.bake[2], b.bake[2])]
 	};
 }
@@ -255,9 +273,19 @@ function fixedMinutes(): number | null {
 /** Reactive local clock: read `ambience.current` in the scene. Create it while a component initialises. */
 export class AmbienceClock {
 	minutes = $state(minutesNow());
-	current = $derived(ambienceAt(this.minutes));
+	#weather = $state<Weather>('clear');
+	/** The light just before the weather changed, and how far it has faded into the new light. */
+	#before: Ambience | null = null;
+	#fade = new Tween(1, { duration: 1000 });
+	/** The light on a clear day; the weather is not in it. */
+	clear = $derived(ambienceAt(this.minutes));
+	#settled = $derived(weathered(this.clear, this.#weather));
+	current = $derived(this.#fade.current < 1 && this.#before ? mixAmbience(this.#before, this.#settled, this.#fade.current) : this.#settled);
+	/** 0 to 1, a distant glow of lightning right now. */
+	lightning = $state(0);
 
-	constructor() {
+	constructor(weather: Weather = 'clear') {
+		this.#weather = weather;
 		const fixed = fixedMinutes();
 		if (fixed !== null) {
 			this.minutes = fixed;
@@ -275,6 +303,15 @@ export class AmbienceClock {
 				document.removeEventListener('visibilitychange', onvisible);
 			};
 		});
+	}
+
+	/** Changes the weather; the light takes about a second to follow, from wherever it is now. */
+	setWeather(weather: Weather) {
+		if (weather === this.#weather) return;
+		this.#before = this.current;
+		void this.#fade.set(0, { duration: 0 });
+		void this.#fade.set(1);
+		this.#weather = weather;
 	}
 }
 
