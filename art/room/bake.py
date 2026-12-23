@@ -1,6 +1,7 @@
 """Turns the studio into something a phone can draw: a few joined meshes with their colour and light stored.
 
-Big surfaces keep colour and light in pictures (atlas a: walls, floor, desk; atlas b: everything else).
+Big surfaces keep colour and light in pictures (atlas a: walls, floor, desk; atlas b: everything else;
+atlas c: the pieces from more.py, so that these take no sharpness from the others).
 Thin things (leaves, stems, rattan, bricks) keep them per vertex. Light is stored apart from colour,
 once per time of day, so the app can recolour things and blend between times."""
 import json
@@ -11,15 +12,15 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-SIZE = {'a': (4096, 3072), 'b': (2048, 2048)}  # colour, light
+SIZE = {'a': (4096, 3072), 'b': (2048, 2048), 'c': (2048, 1536)}  # colour, light
 # Where the app's camera can be (app cm). Faces that turn away from all of these are never seen.
 CAMERAS = [(430, 330, 610), (900, 640, 1250), (60, 330, 900), (1100, 500, 300), (0, 190, 150), (-60, 260, 260), (60, 260, 260), (0, 400, 400)]
 # Pieces that move and turn can be seen from any side.
 ALL_ROUND = [(1500 * math.cos(a / 12 * math.tau), up, 1500 * math.sin(a / 12 * math.tau)) for a in range(12) for up in (150, 700, 1600)]
 TOGETHER = ('chair', 'cat')
 SHADOW = 160  # pixels across one soft shadow
-SEE_THROUGH = ('linen', 'shade', 'leaf', 'pink')
-TINTS = {'oak': 'wood', 'wall': 'wall', 'wall2': 'side', 'shade': 'shade', 'bulb': 'bulb', 'fairy': 'fairy'}
+SEE_THROUGH = ('linen', 'shade', 'leaf', 'pink', 'glass', 'juicy')
+TINTS = {'oak': 'wood', 'wall': 'wall', 'wall2': 'side', 'shade': 'shade', 'bulb': 'bulb', 'fairy': 'fairy', 'glass': 'glass'}
 
 
 def tint_of(material):
@@ -67,7 +68,8 @@ class Joined:
                 hidden = np.zeros(np_, bool)
             size = max(o.dimensions)
             on_desk = atlas == 'a' and abs(world[:, 2]).max() < .2 and size > .4
-            w = np.where(seen, 2.3 if on_desk else 1.7 if size < .25 and atlas == 'b' else 1.0, 0.0)
+            w = np.where(seen, 2.3 if on_desk else 1.7 if size < .25 and atlas in ('b', 'c') else 1.0, 0.0)
+            w = w * o.get('sharp', 1)
             w = np.where(hidden & seen, .15, w)  # only glimpsed between loose boards
             co.append(world); opos.append(local); rnd.append(np.full(nv, (k * .61803) % 1)); normal.append(n)
             loop_vert.append(get(me.loops, 'vertex_index', nl, np.int32) + verts)
@@ -137,7 +139,7 @@ def unwrap(parts):
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_mode(type='FACE')
     bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0012)
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=.0022 if parts[0].atlas == 'c' else .0012)
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
@@ -156,8 +158,8 @@ def aim_materials(parts, image):
 
 def bake(part, what, scene, samples):
     """what: 'color', or a time of day whose lights are already set."""
-    scene.cycles.samples = 8 if what == 'color' else samples
-    kinds = {'COLOR'} if what == 'color' else {'DIRECT', 'INDIRECT'}
+    scene.cycles.samples = 8 if what.startswith('color') else samples
+    kinds = {'COLOR'} if what.startswith('color') else {'DIRECT', 'INDIRECT'}
     select([part.object])
     me = part.object.data
     if part.by_vertex:
@@ -166,6 +168,54 @@ def bake(part, what, scene, samples):
         bpy.ops.object.bake(type='DIFFUSE', pass_filter=kinds, target='VERTEX_COLORS')
     else:
         bpy.ops.object.bake(type='DIFFUSE', pass_filter=kinds, target='IMAGE_TEXTURES', margin=6, use_clear=False)
+
+
+def fill(image, least=0.0):
+    """Points inside something else come out black, and so does the empty space between the parts. Both would show as dark
+    lines along edges, so they take the colour of what is nearest. `least` is the darkest real light, compared with the middle."""
+    w, h = image.size
+    a = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(a)
+    a = a.reshape(h, w, 4)
+    bright = a[..., :3].max(-1)
+    good = (bright > max(1e-5, least * np.median(bright[bright > 1e-5]))).astype(np.float32)[..., None]
+    steps = [(a[..., :3] * good, good)]
+    while min(steps[-1][0].shape[:2]) % 2 == 0:
+        steps.append(tuple(x.reshape(x.shape[0] // 2, 2, x.shape[1] // 2, 2, -1).sum((1, 3)) for x in steps[-1]))
+    c, n = steps[-1]
+    full = c / np.maximum(n, 1e-6)
+    for c, n in steps[-2::-1]:
+        full = full.repeat(2, 0).repeat(2, 1)
+        for axis in (0, 1):  # soft steps, which also pack smaller
+            full = (np.roll(full, 1, axis) + 2 * full + np.roll(full, -1, axis)) / 4
+        full = np.where(n > 0, c / np.maximum(n, 1e-6), full)
+    a[..., :3] = full
+    image.pixels.foreach_set(a.ravel())
+    image.update()
+
+
+def fill_vertices(part, what, least=.04):
+    """The same for light stored per vertex."""
+    me = part.object.data
+    light = me.color_attributes[what].data
+    a = np.empty(len(me.vertices) * 4, np.float32)
+    light.foreach_get('color', a)
+    a = a.reshape(-1, 4)
+    bright = a[:, :3].max(1)
+    good = bright > max(1e-5, least * np.median(bright))
+    edges = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get('vertices', edges)
+    ends = np.concatenate([edges.reshape(-1, 2), edges.reshape(-1, 2)[:, ::-1]])
+    for _ in range(12):
+        near = ends[good[ends[:, 1]] & ~good[ends[:, 0]]]
+        if not len(near):
+            break
+        total, n = np.zeros((len(a), 3)), np.zeros(len(a))
+        np.add.at(total, near[:, 0], a[near[:, 1], :3])
+        np.add.at(n, near[:, 0], 1)
+        a[n > 0, :3] = total[n > 0] / n[n > 0, None]
+        good |= n > 0
+    light.foreach_set('color', a.ravel())
 
 
 def denoise(image, scene, folder):
@@ -242,7 +292,7 @@ def away_from_walls(parts):
     return x / 100, z / 100
 
 
-def run(scene, times, set_time, out, samples, pieces):
+def run(scene, times, set_time, out, samples, pieces, added, coats):
     os.makedirs(out, exist_ok=True)
     bpy.context.view_layer.update()
     made = [o for o in scene.objects if 'group' in o.keys()]
@@ -261,7 +311,7 @@ def run(scene, times, set_time, out, samples, pieces):
             objects = [o for o in objects if o not in a]
             parts.append(Joined('base-b', objects, False, 'b', scene))
         else:
-            parts.append(Joined(f'{g}-{"v" if by_vertex else "b"}', objects, by_vertex, None if by_vertex else 'b', scene, g in pieces or g == 'cat'))
+            parts.append(Joined(f'{g}-{"v" if by_vertex else "b"}', objects, by_vertex, None if by_vertex else 'c' if g in added else 'b', scene, g in pieces or g == 'cat'))
         parts[-1].group = g
         if g == 'base':
             for p in parts:
@@ -269,7 +319,7 @@ def run(scene, times, set_time, out, samples, pieces):
     for objects in groups.values():
         for o in objects:
             bpy.data.objects.remove(o)
-    for atlas in 'ab':
+    for atlas in 'abc':
         unwrap([p for p in parts if p.atlas == atlas])
     print('unwrapped', [(p.name, len(p.object.data.polygons)) for p in parts], flush=True)
 
@@ -281,7 +331,7 @@ def run(scene, times, set_time, out, samples, pieces):
             p.object.hide_render = p.group not in names
     pictures = {}
     for what in ['color', *times]:
-        for atlas in 'ab':
+        for atlas in 'abc':
             s = SIZE[atlas][0 if what == 'color' else 1]
             pictures[atlas, what] = bpy.data.images.new(f'{atlas}-{what}', s, s, float_buffer=True, is_data=True)
     for what in ['color', *times]:
@@ -305,7 +355,19 @@ def run(scene, times, set_time, out, samples, pieces):
             go(todo)
             for p in todo:
                 p.object.location = (0, 0, 0)
+                if name in added and p.by_vertex and what != 'color':
+                    fill_vertices(p, what)
         print('baked', what, flush=True)
+    # The cat's other coats: only the colour, since light is stored apart from it.
+    show('cat')
+    for p in [p for p in extras if p.group == 'cat']:
+        own = list(p.object.data.materials)
+        for name, coat in coats.items():
+            for i, m in enumerate(own):
+                p.object.data.materials[i] = coat[m]
+            bake(p, 'color-' + name, scene, samples)
+        for i, m in enumerate(own):
+            p.object.data.materials[i] = m
 
     scene.world.light_settings.distance = .45
     hidden = {o: o.hide_render for o in scene.objects}
@@ -318,6 +380,8 @@ def run(scene, times, set_time, out, samples, pieces):
     for (atlas, what), image in pictures.items():
         if what != 'color':
             image = denoise(image, scene, out)
+        if atlas == 'c':  # after the noise is gone, or single dark specks count as hidden and leave grain behind
+            fill(image, 0 if what == 'color' else .04)
         a = np.empty(image.size[0] * image.size[1] * 4, np.float32)
         image.pixels.foreach_get(a)
         np.save(os.path.join(out, f'{atlas}-{what}.npy'), a.reshape(image.size[1], image.size[0], 4)[::-1, :, :3].astype(np.float16))
@@ -358,7 +422,7 @@ def run(scene, times, set_time, out, samples, pieces):
             if p.atlas:
                 arrays[key + '.uv'] = uv[loops[first]]
             else:
-                for what in ['color', *times]:
+                for what in ['color', *times, *(f'color-{name}' for name in (coats if p.group == 'cat' else ()))]:
                     arrays[f'{key}.{what}'] = p.corners(what)[vert[loops[first]]]
             header.append({'key': key, 'group': p.group, 'tint': tint, 'atlas': p.atlas})
     np.savez(os.path.join(out, 'geometry.npz'), **arrays)

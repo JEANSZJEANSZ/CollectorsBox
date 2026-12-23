@@ -197,3 +197,45 @@ test('a scan that will not load leaves the room as it is', async ({ page }) => {
 	await piece(page).selectOption('Ghost');
 	await expect(panel.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
 });
+
+test('a scan lives together with the new furniture, the kilim and the weather', async ({ page }) => {
+	test.setTimeout(120_000);
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await login(page);
+	await sceneReady(page);
+	await page.evaluate(async () => {
+		const { decor } = await (await fetch('/api/me/decor')).json();
+		const props = ['mat', 'mug', 'candle', 'rug', 'lights', 'picture', 'cat', 'bookshelf', 'records', 'floorlamp', 'guitar', 'cushion', 'kilim', 'teaset', 'globe', 'terrarium', 'bunting'];
+		await fetch('/api/me/decor', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...decor, props, weather: 'rain', coat: 'calico' }) });
+	});
+	await page.reload();
+	const panel = await arrange(page);
+	await panel.getByRole('button', { name: 'Add something real' }).click();
+	const screen = await cutOut(page, { triangles: 12_000 });
+	await screen.getByLabel('Name').fill('Biscuit');
+	await screen.getByRole('button', { name: 'Put it in the room' }).click();
+	await expect(piece(page)).toHaveValue('scan-1');
+	await expect.poll(() => standing(page)).toContain('scan-1');
+	await page.waitForTimeout(1500);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/together-arrange.png` });
+
+	await page.getByRole('button', { name: 'Put away' }).click();
+	const out = panel.getByRole('button', { name: 'Take out Biscuit' });
+	await out.scrollIntoViewIfNeeded();
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/together-basket.png` });
+	await out.click();
+	await panel.getByRole('button', { name: 'Done' }).click();
+	await expect(panel).toBeHidden();
+	await page.reload();
+	await sceneReady(page);
+	const decor = await decorOf(page);
+	expect(decor).toMatchObject({ weather: 'rain', coat: 'calico', scans: { 'scan-1': { name: 'Biscuit' } } });
+	expect(decor.props).toContain('kilim');
+	await page.waitForTimeout(1500);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/together-room.png` });
+	await page.getByRole('button', { name: 'Decorate', exact: true }).click();
+	await panel.getByRole('tab', { name: 'Extras' }).click();
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/together-extras.png` });
+	expect(errors).toEqual([]);
+});

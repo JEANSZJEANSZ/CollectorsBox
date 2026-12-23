@@ -14,7 +14,7 @@ info = json.load(open(os.path.join(src, 'parts.json')))
 geo = np.load(os.path.join(src, 'geometry.npz'))
 times = info['times']
 LIMIT = 9.0  # brightest light we store
-COLOR_SIZE = {'a': 3072, 'b': 2048}
+COLOR_SIZE = {'a': 3072, 'b': 2048, 'c': 2048}
 
 
 def srgb(a):
@@ -31,7 +31,7 @@ def squeeze(light):
     return byte(np.sqrt(np.clip(light, 0, LIMIT) / LIMIT))
 
 
-for atlas in 'ab':
+for atlas in 'abc':
     for what in ['color', *times]:
         a = np.load(os.path.join(src, f'{atlas}-{what}.npy')).astype(np.float32)
         im = Image.fromarray(byte(srgb(a)) if what == 'color' else squeeze(a))
@@ -65,7 +65,11 @@ for p in info['parts']:
         uv[:, 1] = 1 - uv[:, 1]
         part['uv'] = put((np.clip(uv, 0, 1) * 65535).round().astype(np.uint16))
     else:
-        part['colors'] = [put(np.column_stack([byte(srgb(geo[f'{k}.{w}'])) if w == 'color' else squeeze(geo[f'{k}.{w}']), np.zeros(n, np.uint8)])) for w in ['color', *times]]
+        four = lambda a: put(np.column_stack([a, np.zeros(n, np.uint8)]))
+        part['colors'] = [four(byte(srgb(geo[f'{k}.{w}'])) if w == 'color' else squeeze(geo[f'{k}.{w}'])) for w in ['color', *times]]
+        coats = [f[len(k) + 7:] for f in geo.files if f.startswith(k + '.color-')]
+        if coats:
+            part['coats'] = {c: four(byte(srgb(geo[f'{k}.color-{c}']))) for c in coats}
     index = geo[k + '.index']
     part['count'] = len(index)
     part['wide'] = n > 65535
@@ -91,6 +95,24 @@ header = json.dumps({'pieces': pieces, 'grid': grid, 'origin': lo.tolist(), 'spa
 header += b' ' * (-len(header) % 4)
 with open(os.path.join(out, 'room.bin'), 'wb') as fh:
     fh.write(gzip.compress(len(header).to_bytes(4, 'little') + header + b''.join(blobs), 9, mtime=0))
+
+# small pictures of the pieces for the basket, side by side
+small = os.path.join(src, 'thumbs')
+if os.path.isdir(small):
+    ids = sorted(f[:-4] for f in os.listdir(small) if f.endswith('.png'))
+    CELL, COLUMNS = 120, 8
+    rows = -(-len(ids) // COLUMNS)
+    sheet = Image.new('RGBA', (CELL * COLUMNS, CELL * rows))
+    for i, name in enumerate(ids):
+        im = Image.open(os.path.join(small, name + '.png')).convert('RGBA')
+        im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 20)).getbbox())
+        im.thumbnail((CELL - 6, CELL - 6), Image.LANCZOS)
+        sheet.paste(im, (i % COLUMNS * CELL + (CELL - im.width) // 2, i // COLUMNS * CELL + (CELL - im.height) // 2))
+    sheet.save(os.path.join(out, 'thumbs.webp'), quality=82, method=6)
+    with open(os.path.join(out, 'thumbs.json'), 'w', newline='\n') as fh:
+        json.dump({'columns': COLUMNS, 'rows': rows, 'ids': ['plant' if n == 'plant-leafy' else n for n in ids]}, fh)
+        fh.write('\n')
+
 total = 0
 for name in sorted(os.listdir(out)):
     if name.endswith(('.webp', '.bin')):

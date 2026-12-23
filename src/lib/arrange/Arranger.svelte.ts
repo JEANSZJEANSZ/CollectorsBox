@@ -105,8 +105,11 @@ export class Arranger {
 	turn(degrees: number) {
 		const id = this.selected;
 		const spot = id && this.places[id];
-		if (!id || !spot || this.piece(id)?.kind === 'wall') return;
-		const next = { ...spot, turn: ((Math.round(spot.turn + degrees) % 360) + 360) % 360 };
+		const piece = id && this.piece(id);
+		if (!id || !spot || !piece || piece.kind === 'wall') return;
+		const turned = { ...spot, turn: ((Math.round(spot.turn + degrees) % 360) + 360) % 360 };
+		// A corner may swing into the wall or a neighbour; then it steps aside.
+		const next = piece.oblong ? (settle(id, turned, this.places, this.scans) ?? turned) : turned;
 		if (this.held?.id === id) this.held = { id, spot: next };
 		else this.#set(moveTo(this.#get(), id, next));
 	}

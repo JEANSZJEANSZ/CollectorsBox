@@ -4,6 +4,8 @@ import bpy
 import math
 import random
 import sys
+
+import numpy as np
 from mathutils import Matrix, Vector
 
 R = random.Random(7)
@@ -47,7 +49,7 @@ _mats = {}
 _grain = {}
 
 
-def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, emit=0.0, vary=0.0, translucent=0.0, axis=0):
+def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, emit=0.0, vary=0.0, translucent=0.0, axis=0, spots=()):
     if name in _mats:
         return _mats[name]
     m = bpy.data.materials.new(name)
@@ -141,6 +143,31 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
         w.inputs['Detail Scale'].default_value = 1.2
         L.new(tc, w.inputs['Vector'])
         out = ramp(w.outputs[1], color2 or color, color, .2, .38).outputs[0]
+    elif kind == 'patches':  # each spot: ((x, y, z), radius) in cm round the thing's own middle, colour
+        wobble = noise(16, 2, tc)
+        for (at, r), c in spots:
+            far = N.new('ShaderNodeVectorMath')
+            far.operation = 'DISTANCE'
+            L.new(tc, far.inputs[0])
+            far.inputs[1].default_value = P(*at)
+            edge = N.new('ShaderNodeMath')
+            edge.operation = 'MULTIPLY_ADD'
+            L.new(wobble.outputs[0], edge.inputs[0])
+            edge.inputs[1].default_value = .05
+            L.new(far.outputs['Value'], edge.inputs[2])
+            inside = N.new('ShaderNodeMapRange')
+            inside.interpolation_type = 'SMOOTHSTEP'
+            inside.inputs['From Min'].default_value, inside.inputs['From Max'].default_value = r / 100 + .021, r / 100 + .029
+            inside.inputs['To Min'].default_value, inside.inputs['To Max'].default_value = 1, 0
+            L.new(edge.outputs[0], inside.inputs[0])
+            mx = N.new('ShaderNodeMix')
+            mx.data_type = 'RGBA'
+            L.new(inside.outputs[0], mx.inputs[0])
+            a, b_ = [i for i in mx.inputs if i.type == 'RGBA']
+            a.default_value, b_.default_value = srgb(color), srgb(c)
+            if out:
+                L.new(out, a)
+            out = next(o for o in mx.outputs if o.type == 'RGBA')
     elif kind == 'glaze':
         out = ramp(noise(26, 6, tc).outputs[0], color2 or color, color, .35, .5).outputs[0]
     if out:
@@ -172,6 +199,108 @@ def mat(name, color, rough=.7, kind='plain', scale=1.0, color2=None, metal=0.0, 
     if kind == 'wood' and axis == 0:  # the same wood with its grain along the other two axes
         _grain[m] = [m] + [mat(name + a, color, rough, kind, scale, color2, metal, emit, vary, translucent, i) for i, a in ((1, 'y'), (2, 'z'))]
     return m
+
+
+class Print:
+    """A flat picture drawn in code: size in cm, dots per cm. The middle is (0, 0), y up."""
+
+    def __init__(self, w, h, color, dots=12):
+        self.w, self.h = w, h
+        nx, ny = int(w * dots), int(h * dots)
+        self.x, self.y = np.meshgrid((np.arange(nx) + .5) / nx * w - w / 2, (np.arange(ny) + .5) / ny * h - h / 2)
+        self.soft = .6 / dots
+        self.a = np.empty((ny, nx, 3), np.float32)
+        self.a[:] = self.rgb(color)
+
+    @staticmethod
+    def rgb(h):
+        return [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+
+    def cover(self, inside, color):
+        """`inside` is a distance in cm to the edge, positive inside."""
+        k = np.clip(inside / self.soft * .5 + .5, 0, 1)[..., None]
+        self.a = self.a * (1 - k) + np.array(self.rgb(color), np.float32) * k
+        return self
+
+    def oval(self, x, y, a, b, color, turn=0.0):
+        c, s = math.cos(turn), math.sin(turn)
+        dx, dy = self.x - x, self.y - y
+        q = np.hypot((dx * c + dy * s) / a, (dy * c - dx * s) / b)
+        return self.cover((1 - q) * min(a, b), color)
+
+    def ring(self, x, y, r, w, color):
+        return self.cover(w / 2 - abs(np.hypot(self.x - x, self.y - y) - r), color)
+
+    def rect(self, x, y, w, h, color, turn=0.0):
+        c, s = math.cos(turn), math.sin(turn)
+        dx, dy = self.x - x, self.y - y
+        return self.cover(np.minimum(w / 2 - abs(dx * c + dy * s), h / 2 - abs(dy * c - dx * s)), color)
+
+    def poly(self, points, color):
+        inside = np.zeros(self.x.shape, bool)
+        far = np.full(self.x.shape, 1e9)
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+            if y0 != y1:
+                inside ^= ((y0 > self.y) != (y1 > self.y)) & (self.x < (x1 - x0) * (self.y - y0) / (y1 - y0) + x0)
+            t = np.clip(((self.x - x0) * (x1 - x0) + (self.y - y0) * (y1 - y0)) / max((x1 - x0) ** 2 + (y1 - y0) ** 2, 1e-9), 0, 1)
+            far = np.minimum(far, np.hypot(self.x - x0 - t * (x1 - x0), self.y - y0 - t * (y1 - y0)))
+        return self.cover(np.where(inside, far, -far), color)
+
+
+def printed(name, picture, axes='xy', rough=.8):
+    """A material that shows a Print on a thing round its own middle. `axes` are the app axes the picture runs along, or 'globe'."""
+    if name in _mats:
+        return _mats[name]
+    m = mat(name, '#ffffff', rough)
+    N, L = m.node_tree.nodes, m.node_tree.links
+    b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
+    h, w = picture.a.shape[:2]
+    im = bpy.data.images.new(name, w, h)
+    im.pixels.foreach_set(np.dstack([picture.a, np.ones((h, w))]).astype(np.float32).ravel())
+    im.pack()
+    t = N.new('ShaderNodeTexImage')
+    t.image, t.extension = im, 'EXTEND'
+    if BAKE:
+        src = N.new('ShaderNodeAttribute')
+        src.attribute_name = 'opos'
+        src = src.outputs['Vector']
+    else:
+        src = N.new('ShaderNodeTexCoord').outputs['Object']
+    parts = N.new('ShaderNodeSeparateXYZ')
+
+    def maths(op, *args):
+        n = N.new('ShaderNodeMath')
+        n.operation = op
+        for i, v in enumerate(args):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+    if axes == 'globe':  # longitude and latitude
+        unit = N.new('ShaderNodeVectorMath')
+        unit.operation = 'NORMALIZE'
+        L.new(src, unit.inputs[0])
+        L.new(unit.outputs[0], parts.inputs[0])
+        uv = [maths('MULTIPLY_ADD', maths('ARCTAN2', parts.outputs[1], parts.outputs[0]), 1 / math.tau, .5),
+              maths('MULTIPLY_ADD', maths('ARCSINE', parts.outputs[2]), 1 / math.pi, .5)]
+    else:
+        L.new(src, parts.inputs[0])
+        index = {'x': (0, 1), 'y': (2, 1), 'z': (1, -1)}
+        uv = [maths('MULTIPLY_ADD', parts.outputs[index[a][0]], index[a][1] * 100 / size, .5) for a, size in zip(axes.lower(), (picture.w, picture.h))]
+        if axes[1] == 'Z':  # seen from above, the top of the picture points away
+            uv[1] = maths('SUBTRACT', 1, uv[1])
+    both = N.new('ShaderNodeCombineXYZ')
+    L.new(uv[0], both.inputs[0])
+    L.new(uv[1], both.inputs[1])
+    L.new(both.outputs[0], t.inputs['Vector'])
+    L.new(t.outputs[0], b.inputs['Base Color'])
+    return m
+
+
+def got(name):
+    """A material that was made before."""
+    return _mats[name]
 
 
 def grain(m, axis):
@@ -236,7 +365,8 @@ def facing(o, at, scale=(1, 1, 1)):
     return o
 
 
-def tube(points, radius, m, cyclic=False, res=6):
+def tube(points, radius, m, cyclic=False, res=6, taper=1.0):
+    """`taper` is how thick the far end is, compared with the start."""
     c = bpy.data.curves.new('tube', 'CURVE')
     c.dimensions = '3D'
     c.bevel_depth = radius / 100
@@ -245,13 +375,55 @@ def tube(points, radius, m, cyclic=False, res=6):
     c.use_fill_caps = True
     s = c.splines.new('NURBS' if len(points) > 2 else 'POLY')
     s.points.add(len(points) - 1)
-    for q, p in zip(s.points, points):
+    for i, (q, p) in enumerate(zip(s.points, points)):
         q.co = (*P(*p), 1)
+        q.radius = 1 + (taper - 1) * i / (len(points) - 1)
     s.use_cyclic_u = cyclic
     if len(points) > 2:
         s.order_u = 3
         s.use_endpoint_u = not cyclic
     return tag(link(bpy.data.objects.new('tube', c), m), True)
+
+
+class moved:
+    """Everything made inside `with moved(...)` is made round (0, 0, 0), then turned (radians, app axes) and put at `at`."""
+
+    def __init__(self, at=(0, 0, 0), yaw=0.0, rx=0.0, rz=0.0):
+        self.matrix = Matrix.Translation(P(*at)) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Rotation(-rz, 4, 'Y')
+
+    def __enter__(self):
+        self.before = set(bpy.context.scene.objects)
+
+    def __exit__(self, *_):
+        for o in set(bpy.context.scene.objects) - self.before:
+            o.matrix_basis = self.matrix @ o.matrix_basis
+
+
+def through(points, steps):
+    """A smooth line through the points (2D or 3D)."""
+    pts = [np.array(p, float) for p in points]
+    out = []
+    for k in range(len(pts) - 1):
+        a, b, c, d = pts[max(k - 1, 0)], pts[k], pts[k + 1], pts[min(k + 2, len(pts) - 1)]
+        for i in range(steps):
+            s = i / steps
+            out.append(tuple(.5 * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s ** 3)))
+    return out + [tuple(pts[-1])]
+
+
+def slab(outline, depth, m, bev=.3, z=0.0):
+    """A flat shape [(x, y)] standing up, `depth` thick, its back at `z`."""
+    n = len(outline)
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
+    pts = outline if area > 0 else outline[::-1]
+    v = [P(x, y, z + d) for d in (0, depth) for x, y in pts]
+    f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    o = mesh('slab', v, f, grain(m, 2), True)
+    if bev:
+        b = o.modifiers.new('b', 'BEVEL')
+        b.width, b.segments, b.limit_method, b.angle_limit = bev / 100, 1 if BAKE else 3, 'ANGLE', .9
+    o.modifiers.new('n', 'WEIGHTED_NORMAL')
+    return o
 
 
 def pillow(size, at, m, rot=(0, 0, 0)):

@@ -31,6 +31,8 @@ export interface Piece {
 	prop?: PropId;
 	/** Lies flat, so other things stand on it. */
 	flat?: true;
+	/** `half` is half its width and half its depth, and turns with it. */
+	oblong?: true;
 }
 
 const at = (on: Surface, a: number, b: number): Spot => ({ on, a, b, turn: 0 });
@@ -68,7 +70,20 @@ const pieces = {
 	clock: wall('Wall clock', at('side', 112, 122), 21, 21, 'clock'),
 	'hanging-1': beam('Long hanging plant', -116),
 	'hanging-2': beam('Short hanging plant', -76),
-	'hanging-3': beam('Hanging plant', 88)
+	'hanging-3': beam('Hanging plant', 88),
+	// Modelled in art/room/more.py. They start in the basket.
+	bookshelf: floor('Bookshelf', 24, -86, 27.5, 77, { prop: 'bookshelf', half: [27.5, 12], oblong: true }),
+	records: floor('Record player', -35, -81, 23, 58, { prop: 'records', half: [23, 18], oblong: true }),
+	floorlamp: floor('Floor lamp', -128, 66, 10, 146, { prop: 'floorlamp' }),
+	guitar: floor('Guitar', -92, 126, 18, 103, { prop: 'guitar' }),
+	telescope: floor('Telescope', 98, 64, 18, 97, { prop: 'telescope' }),
+	cushion: floor('Floor cushion', -16, 60, 21, 15, { prop: 'cushion' }),
+	kilim: floor('Kilim rug', 62, 100, 51, 0, { prop: 'kilim', half: [51, 31.5], oblong: true, flat: true }),
+	games: small('Board games', at('floor', 94, 104), 14, 19, { prop: 'games' }),
+	teaset: small('Tea set', at('desk', -46, 7), 12, 17, { prop: 'teaset' }),
+	globe: small('Globe', at('desk', 51, 6), 8, 25, { prop: 'globe' }),
+	terrarium: small('Terrarium', at('sill', -140, 5), 6.5, 20, { prop: 'terrarium' }),
+	bunting: wall('Bunting', at('back', 50, 122), 95, 17, 'bunting')
 } satisfies Record<string, Piece>;
 
 /** The furniture everyone has. */
@@ -228,6 +243,15 @@ export function onTable(x: number, z: number, table: Spot): { a: number; b: numb
 const SLACK = 0.15;
 const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
+/** Half of the floor a piece takes up, along x and z, the way it is turned. */
+function halfOf({ half, oblong }: Piece, turn: number): readonly [number, number] {
+	if (!oblong) return half;
+	const q = (turn * Math.PI) / 180;
+	const [c, s] = [Math.abs(Math.cos(q)), Math.abs(Math.sin(q))];
+	return [half[0] * c + half[1] * s, half[0] * s + half[1] * c];
+}
+const isRound = ({ kind, oblong }: Piece) => kind !== 'wall' && !oblong;
+
 interface Obstacle {
 	a: number;
 	b: number;
@@ -243,9 +267,9 @@ function obstacles(id: PieceId, me: Piece, on: Surface, now: Places, scans: Scan
 	const out: Obstacle[] = rects.map(({ a, b }) => ({ a: (a[0] + a[1]) / 2, b: (b[0] + b[1]) / 2, half: [(a[1] - a[0]) / 2, (b[1] - b[0]) / 2], round: false }));
 	for (const other of pieceIds(scans)) {
 		const spot = now[other];
-		const { half, flat, kind } = pieceOf(other, scans)!;
-		if (other === id || !spot || flat || spot.on !== on) continue;
-		out.push({ a: spot.a, b: spot.b, half, round: kind !== 'wall' });
+		const it = pieceOf(other, scans)!;
+		if (other === id || !spot || it.flat || spot.on !== on) continue;
+		out.push({ a: spot.a, b: spot.b, half: halfOf(it, spot.turn), round: isRound(it) });
 	}
 	return out;
 }
@@ -261,13 +285,14 @@ function push(a: number, b: number, half: readonly [number, number], round: bool
 	}
 	const [w, h] = [o.half[0] + half[0], o.half[1] + half[1]];
 	if (Math.abs(da) >= w - SLACK || Math.abs(db) >= h - slack) return null;
-	if (round) {
+	if (round || o.round) {
 		// Past a corner the circle only has to clear the corner itself.
-		const [ca, cb] = [Math.abs(da) - o.half[0], Math.abs(db) - o.half[1]];
+		const [circle, box] = round ? [half[0], o.half] : [o.half[0], half];
+		const [ca, cb] = [Math.abs(da) - box[0], Math.abs(db) - box[1]];
 		if (ca > 0 && cb > 0) {
 			const far = Math.hypot(ca, cb);
-			if (far >= half[0] - slack) return null;
-			const k = (half[0] - far) / far;
+			if (far >= circle - slack) return null;
+			const k = (circle - far) / far;
 			return [ca * k * Math.sign(da), cb * k * Math.sign(db)];
 		}
 	}
@@ -283,10 +308,11 @@ export function settle(id: PieceId, wanted: Spot, now: Places, scans: Scans = {}
 	const { on } = wanted;
 	const me = pieceOf(id, scans);
 	if (!me || !fits(id, on, scans) || (on === 'table' && !now.table)) return null;
-	const { half, flat, kind } = me;
-	const round = kind !== 'wall';
+	const { flat, oblong } = me;
+	const half = halfOf(me, wanted.turn);
+	const round = isRound(me);
 	const area = BOUNDS[on];
-	const [w, h] = on === 'beam' ? [half[0], 0] : flat ? [half[0] + 6, 50] : half;
+	const [w, h] = on === 'beam' ? [half[0], 0] : flat && !oblong ? [half[0] + 6, 50] : half;
 	const inside = (a: number, b: number): [number, number] => {
 		if (on === 'table') {
 			const reach = Math.max(0, area.a[1] - half[0]);

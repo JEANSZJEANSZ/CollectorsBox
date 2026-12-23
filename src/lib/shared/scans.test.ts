@@ -86,6 +86,18 @@ describe('in the room', () => {
 		const can = settle('can', { ...there }, now, decor.scans)!;
 		expect(Math.hypot(can.a - there.a, can.b - there.b)).toBeGreaterThan(20);
 	});
+	test('it keeps clear of a long piece, whichever way that is turned', () => {
+		const { decor } = addScan(normalizeDecor({ props: ['bookshelf', 'kilim'] }), scan(1, { half: 14 }))!;
+		for (const turn of [0, 90]) {
+			const now = { ...places(decor), bookshelf: { on: 'floor' as const, a: 0, b: 80, turn } };
+			const spot = settle('scan-1', { on: 'floor', a: 0, b: 80, turn: 0 }, now, decor.scans)!;
+			const [w, d] = turn ? [12, 27.5] : [27.5, 12];
+			expect(Math.hypot(Math.max(0, Math.abs(spot.a) - w), Math.max(0, Math.abs(spot.b - 80) - d))).toBeGreaterThan(13.7);
+		}
+		// A rug is no obstacle.
+		const on = { on: 'floor' as const, a: 62, b: 112, turn: 0 };
+		expect(settle('scan-1', on, { ...places(decor), can: null, monsterling: null }, decor.scans)).toEqual(on);
+	});
 	test('deleting leaves nothing behind', () => {
 		const { decor } = addScan(normalizeDecor({}), scan(1))!;
 		const gone = removeScan(putAway(decor, 'scan-1'), 'scan-1');

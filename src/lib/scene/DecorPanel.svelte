@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WEATHERS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
+	import { BACKDROPS, BOX_SETS, COATS, LAMPS, PLANTS, PROPS, WALLS, WEATHERS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
 	import type { Arranger } from '#lib/arrange/Arranger.svelte.ts';
 	import ArrangeTools from '#lib/arrange/ArrangeTools.svelte';
 	import type { ScanFiles } from '#lib/scan/ScanFiles';
 	import { freeSlot } from '#lib/shared/scans';
-	import { makeRoom, PIECES, PIECE_IDS } from '#lib/shared/pieces';
+	import { makeRoom, PIECES, PIECE_IDS, places } from '#lib/shared/pieces';
 	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import PaintTools from '#lib/paint/PaintTools.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import PieceThumb from './PieceThumb.svelte';
 	import { WEATHER_LOOK } from './weather/looks';
 
 	let {
@@ -55,6 +56,22 @@
 		tulips: bands(['#e07a68', '#7fa866', '#8fa9b5'], '180deg'),
 		none: ''
 	};
+	const COAT_LOOK: Record<Decor['coat'], string> = {
+		ginger: bands(['#e9ad69', '#c47c3c', '#e9ad69', '#c47c3c', '#e9ad69'], '100deg'),
+		grey: bands(['#b3b0ae', '#77747a', '#b3b0ae', '#77747a', '#b3b0ae'], '100deg'),
+		black: '#46403f',
+		white: '#f8f0e4',
+		calico: 'radial-gradient(circle at 22% 24%, #4d4242 26%, transparent 27%), radial-gradient(circle at 80% 72%, #e0954f 34%, transparent 35%), #fbf1e2'
+	};
+	const PLACES = [
+		{ place: 'floor', label: 'On the floor' },
+		{ place: 'desk', label: 'On the desk and windowsill' },
+		{ place: 'wall', label: 'On the walls' }
+	] as const;
+	/** The picture for an extra: its piece, or one of its pieces. */
+	const pictureOf = (id: PropId) => PIECE_IDS.find((p) => PIECES[p].prop === id) ?? id;
+	/** The cat sleeps on its chair, so without the chair it is away too. */
+	const catIsHome = $derived(decor.props.includes('cat') && !!places(decor).chair);
 	const entries = <K extends string, V>(o: Record<K, V>) => Object.entries(o) as [K, V][];
 	const OPTIONS: Record<Choice, { id: string; label: string; look: string }[]> = {
 		wall: entries(WALLS).map(([id, w]) => ({ id, label: w.label, look: wallLook(w) })),
@@ -222,15 +239,31 @@
 
 		<div class="options" id="decor-options" role="tabpanel" aria-labelledby="decor-tab-{tab}">
 			{#if tab === 'props'}
-				<div class="grid extras">
-					{#each entries(PROPS) as [id, p] (id)}
-						<label class="extra">
-							<input type="checkbox" checked={decor.props.includes(id)} disabled={busy} onchange={(e) => toggle(id, e.currentTarget.checked)} />
-							<span>{p.label}</span>
-						</label>
-					{/each}
-				</div>
 				<button class="btn roll" onclick={() => (scanning = true)} disabled={busy || !slot}><Icon name="scan" />Add something real</button>
+				{#if catIsHome}
+					<h3 id="cat-coat">The cat's coat</h3>
+					<div class="grid" role="radiogroup" aria-labelledby="cat-coat" style:--cols={5}>
+						{#each entries(COATS) as [id, c] (id)}
+							<label class="option">
+								<input type="radio" name="decor-coat" value={id} checked={decor.coat === id} disabled={busy} onchange={() => onchange({ ...decor, coat: id })} />
+								<span class="cut"><span class="swatch" style:background={COAT_LOOK[id]}></span></span>
+								<span class="name">{c.label}</span>
+							</label>
+						{/each}
+					</div>
+				{/if}
+				{#each PLACES as { place, label } (place)}
+					<h3 id="extras-{place}">{label}</h3>
+					<div class="grid extras" role="group" aria-labelledby="extras-{place}">
+						{#each entries(PROPS).filter(([, p]) => p.place === place) as [id, p] (id)}
+							<label class="extra">
+								<PieceThumb id={pictureOf(id)} />
+								<span>{p.label}</span>
+								<input type="checkbox" checked={decor.props.includes(id)} disabled={busy} onchange={(e) => toggle(id, e.currentTarget.checked)} />
+							</label>
+						{/each}
+					</div>
+				{/each}
 			{:else}
 				{@const part = tab}
 				{#if part === 'wall'}
@@ -292,9 +325,10 @@
 	.option:has(input:checked) { background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.35); }
 	.option:has(input:checked) .cut { transform: rotate(-4deg) scale(1.06); }
 	.option input:checked ~ .name { font-weight: 700; }
-	.grid.extras { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.4rem; }
-	.extra { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0 0.7rem; border-radius: 0.2rem; background: rgba(244, 234, 210, 0.45); font-size: 0.9rem; cursor: pointer; }
+	h3 { margin: 0.6rem 0 0.15rem; font-size: 0.9rem; }
+	.grid.extras { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; }
+	.extra { --thumb: 2.5rem; display: flex; align-items: center; gap: 0.5rem; min-height: 2.9rem; padding: 0 0.6rem 0 0.35rem; line-height: 1.15; border-radius: 0.2rem; background: rgba(244, 234, 210, 0.45); font-size: 0.9rem; cursor: pointer; }
 	.extra:has(input:checked) { background: var(--slip); box-shadow: 0 1px 3px rgba(50, 26, 10, 0.35); }
-	.extra input { width: 1.2rem; height: 1.2rem; margin: 0; }
+	.extra input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0 0 0 auto; }
 	.x:focus-visible, .tabs button:focus-visible, .option:has(input:focus-visible), .extra:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: -2px; }
 </style>

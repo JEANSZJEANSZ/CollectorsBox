@@ -21,10 +21,11 @@ This replaces the earlier decision to leave the room out.
 
 ```
 blender -b --factory-startup -P art/room/build.py -- --bake --out DIR --samples 512
+blender -b --factory-startup -P art/room/build.py -- --thumbs --out DIR
 python art/room/pack.py DIR
 ```
 
-`pack.py` writes the files in `src/lib/scene/room/`. For a still picture instead: `-- --out look.png --time day`.
+`pack.py` writes the files in `src/lib/scene/room/`. `--thumbs` draws the small pictures of the pieces for the basket. For a still picture instead: `-- --out look.png --time day`, and `-- --close globe,guitar --out DIR` for close-ups.
 
 ## Steps
 
