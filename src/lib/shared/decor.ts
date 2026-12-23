@@ -99,6 +99,28 @@ const backdrops = {
 	cocoa: { label: 'Cocoa', day: '#9a705c', night: '#34262a' }
 } satisfies Record<string, Backdrop>;
 
+/** What it is like outside the window. Chosen, not measured. */
+const weathers = {
+	clear: { label: 'Clear' },
+	cloudy: { label: 'Cloudy' },
+	rain: { label: 'Rain' },
+	storm: { label: 'Storm' },
+	snow: { label: 'Snow' },
+	fog: { label: 'Fog' },
+	petals: { label: 'Petals' },
+	leaves: { label: 'Autumn leaves' },
+	fireflies: { label: 'Fireflies' }
+} satisfies Record<string, Named>;
+
+/** The sleeping cat's fur. */
+const coats = {
+	ginger: { label: 'Ginger' },
+	grey: { label: 'Grey' },
+	black: { label: 'Black' },
+	white: { label: 'White' },
+	calico: { label: 'Calico' }
+} satisfies Record<string, Named>;
+
 const plants = {
 	leafy: { label: 'Leafy' },
 	cactus: { label: 'Cactus' },
@@ -124,6 +146,8 @@ export const BOX_SETS: Record<keyof typeof boxSets, BoxSet> = boxSets;
 export const LAMPS: Record<keyof typeof lamps, Lamp> = lamps;
 export const BACKDROPS: Record<keyof typeof backdrops, Backdrop> = backdrops;
 export const PLANTS: Record<keyof typeof plants, Named> = plants;
+export const WEATHERS: Record<keyof typeof weathers, Named> = weathers;
+export const COATS: Record<keyof typeof coats, Named> = coats;
 export const PROPS: Record<keyof typeof props, Prop> = props;
 
 export type PropId = keyof typeof PROPS;
@@ -138,6 +162,8 @@ export interface Decor {
 	lamp: keyof typeof LAMPS;
 	plant: keyof typeof PLANTS;
 	backdrop: keyof typeof BACKDROPS;
+	weather: keyof typeof WEATHERS;
+	coat: keyof typeof COATS;
 	props: PropId[];
 	/** The id of each wall's saved paint, or null for a wall without any. */
 	paint: Record<WallSide, string | null>;
@@ -170,6 +196,8 @@ export function normalizeDecor(raw: unknown): Decor {
 		lamp: pick(LAMPS, r.lamp),
 		plant: pick(PLANTS, r.plant),
 		backdrop: pick(BACKDROPS, r.backdrop),
+		weather: pick(WEATHERS, r.weather),
+		coat: pick(COATS, r.coat),
 		props: all.filter((id) => chosen.includes(id)), // catalogue order, no duplicates
 		paint: { back: paintId(paint.back), side: paintId(paint.side) },
 		layout: normalizeLayout(r.layout)
