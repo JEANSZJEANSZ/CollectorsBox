@@ -3,6 +3,8 @@
 	import { World } from '@threlte/rapier';
 	import type { ItemDTO } from '#lib/shared/types';
 	import type { Decor } from '#lib/shared/decor';
+	import Painter from '#lib/paint/Painter.svelte';
+	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import { AmbienceClock, provideAmbience } from './ambience.svelte.ts';
 	import CameraRig from './CameraRig.svelte';
 	import DragController from './DragController.svelte';
@@ -26,6 +28,8 @@
 		streak,
 		view,
 		cover,
+		paint,
+		surface,
 		onready,
 		onfail,
 		onrest,
@@ -40,6 +44,9 @@
 		streak: number;
 		view: View;
 		cover: number;
+		paint?: PaintSession;
+		/** What the roller is dragged over, while a wall is being painted. */
+		surface: HTMLElement | undefined;
 		onready: () => void;
 		onfail: () => void;
 		onrest: () => void;
@@ -60,10 +67,11 @@
 	let trashHot = $state(false);
 </script>
 
-<CameraRig {view} {cover} />
+<CameraRig {view} {cover} {paint} />
 <DragController />
 <Lights />
-<Room {decor} {onready} {onfail} />
+<Room {decor} {paint} {onready} {onfail} />
+{#if paint?.facing && surface}<Painter {paint} {surface} />{/if}
 <!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->
 <World gravity={GRAVITY} framerate={60}>
 	<PhysicsTune />

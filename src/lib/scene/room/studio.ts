@@ -1,5 +1,7 @@
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import * as THREE from 'three';
+import { WALL_AREAS, type WallPaintView } from '#lib/paint/wall';
+import type { WallSide } from '#lib/shared/decor';
 import aColor from './a-color.webp?url';
 import aDay from './a-day.webp?url';
 import aGold from './a-gold.webp?url';
@@ -82,6 +84,22 @@ const FRAGMENT = `
 	#ifdef PAPER
 		uniform sampler2D paper;
 	#endif
+	#ifdef PAINT
+		uniform sampler2D paint, wet;
+		uniform vec3 baked;
+		uniform vec4 area; // start, length, top, height
+		uniform float plane;
+		float speck(vec2 p) {
+			p = fract(p * vec2(0.1031, 0.1137));
+			p += dot(p, p.yx + 33.33);
+			return fract((p.x + p.y) * p.x);
+		}
+		float streaks(vec2 p) {
+			vec2 i = floor(p), f = fract(p);
+			f = f * f * (3.0 - 2.0 * f);
+			return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
+		}
+	#endif
 	void main() {
 		#ifdef ATLAS
 			vec3 tone = texture2D(tones, vAt).rgb;
@@ -94,6 +112,21 @@ const FRAGMENT = `
 		#ifdef PAPER
 			color *= texture2D(paper, vWorld.xy / 14.0).rgb;
 		#endif
+		#ifdef PAINT
+			// PAINT names the two axes to read: along the wall, then out from it.
+			vec2 spot = vWorld.PAINT;
+			vec2 on = vec2((spot.x - area.x) / area.y, (area.z - vWorld.y) / area.w);
+			vec4 p = texture2D(paint, on);
+			// The picture holds screen colours already multiplied by alpha; undo that to get true light, or edges go dark.
+			p.rgb = sRGBTransferEOTF(vec4(min(p.rgb / max(p.a, 0.001), 1.0), 1.0)).rgb * p.a;
+			float damp = texture2D(wet, on).a;
+			// The roller's fine streaks, gone before they get smaller than a pixel and shimmer.
+			vec2 fine = vec2(spot.x * 2.2, vWorld.y * 0.12);
+			float grain = 1.0 + (streaks(fine) - 0.5) * 0.06 * (1.0 - smoothstep(0.4, 1.0, fwidth(fine.x)));
+			// Only the face towards the room, not the wall's cut edges or back.
+			p *= step(abs(spot.y - plane), 1.0);
+			color = color * (1.0 - p.a) + p.rgb / baked * grain * (1.0 - 0.14 * damp);
+		#endif
 		gl_FragColor = vec4(tone * color * light * power + (gl_FrontFacing ? glow : glow * 2.2), 1.0);
 		#include <tonemapping_fragment>
 		#include <colorspace_fragment>
@@ -104,6 +137,68 @@ async function picture(url: string, color: boolean): Promise<THREE.Texture> {
 	t.flipY = false;
 	t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
 	t.anisotropy = color ? 8 : 2;
+	return t;
+}
+
+/** One wall's paint, laid over that wall's own colour and lit by the same stored light. */
+export class PaintLayer {
+	#paint: THREE.CanvasTexture | null = null;
+	#wet: THREE.CanvasTexture | null = null;
+	#walls: THREE.ShaderMaterial[];
+	#side: WallSide;
+	#view: WallPaintView;
+
+	constructor(side: WallSide, view: WallPaintView, parts: StudioPart[]) {
+		this.#side = side;
+		this.#view = view;
+		this.#walls = parts.filter((p) => p.tint === (side === 'back' ? 'wall' : 'side')).map((p) => p.mesh.material);
+	}
+
+	/** The wall's shader only knows about paint while there is some, so a bare wall looks and costs the same as ever. */
+	show(on: boolean) {
+		const { from, to, top, bottom, at } = WALL_AREAS[this.#side];
+		if (on && !this.#paint) {
+			this.#paint = layerTexture(this.#view.canvas);
+			this.#paint.generateMipmaps = true;
+			this.#paint.minFilter = THREE.LinearMipmapLinearFilter;
+			this.#paint.anisotropy = 8;
+			this.#wet = layerTexture(this.#view.wet);
+		}
+		for (const m of this.#walls) {
+			if (on) {
+				m.uniforms.paint = { value: this.#paint };
+				m.uniforms.wet = { value: this.#wet };
+				m.uniforms.baked = { value: new THREE.Color(BAKED[this.#side === 'back' ? 'wall' : 'side']) };
+				m.uniforms.area = { value: new THREE.Vector4(from, to - from, top, top - bottom) };
+				m.uniforms.plane = { value: at };
+			}
+			if ('PAINT' in m.defines === on) continue;
+			if (on) m.defines.PAINT = this.#side === 'back' ? 'xz' : 'zx';
+			else delete m.defines.PAINT;
+			m.needsUpdate = true;
+		}
+	}
+
+	/** Sends a picture that has changed to the graphics card again. */
+	changed(what: 'paint' | 'wet') {
+		const t = what === 'paint' ? this.#paint : this.#wet;
+		if (t) t.needsUpdate = true;
+	}
+
+	dispose() {
+		this.show(false);
+		this.#paint?.dispose();
+		this.#wet?.dispose();
+	}
+}
+
+function layerTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+	const t = new THREE.CanvasTexture(canvas);
+	t.flipY = false; // the top of the wall is the top of the picture
+	t.premultiplyAlpha = true; // see-through pixels have no colour of their own to bleed into edges
+	t.colorSpace = THREE.NoColorSpace; // the shader does it: colours have to be separated from alpha first
+	t.generateMipmaps = false;
+	t.minFilter = THREE.LinearFilter;
 	return t;
 }
 

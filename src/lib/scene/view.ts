@@ -1,3 +1,6 @@
+import { WALL_AREAS } from '#lib/paint/wall';
+import type { WallSide } from '#lib/shared/decor';
+
 /** Where the camera is: looking at the whole studio, or sitting at the desk. */
 export type View = 'room' | 'desk';
 
@@ -47,6 +50,25 @@ export function roomShot(aspect: number, tall = 1): Shot {
 				distance = Math.max(distance, near + Math.abs(across) / tanH, near + Math.abs(up) / (tanV * tall));
 			}
 	return { target, azimuth, elevation, distance, fov };
+}
+
+/**
+ * Painting view: straight at one wall, as close as possible with a little room round its edges,
+ * so paint can run right up to them. `tall` is the free part of the screen height, as in `roomShot`.
+ */
+export function wallShot(wall: WallSide, aspect: number, tall = 1): Shot {
+	const { axis, from, to, bottom, top, at } = WALL_AREAS[wall];
+	const fov = 30;
+	const tan = Math.tan(rad(fov) / 2) * 0.95;
+	const along = (from + to) / 2;
+	const y = (bottom + top) / 2;
+	return {
+		target: axis === 'x' ? [along, y, at] : [at, y, along],
+		azimuth: axis === 'x' ? 0 : Math.PI / 2,
+		elevation: 0,
+		distance: Math.max((to - from) / 2 / (tan * aspect), (top - bottom) / 2 / (tan * tall)),
+		fov
+	};
 }
 
 /** Part of the way from `a` (k = 0) to `b` (k = 1). Distance blends by ratio, so the glide feels even. */

@@ -3,6 +3,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import * as THREE from 'three';
+	import type { PaintView } from '#lib/paint/wall';
 	import { BACKDROPS, LAMPS, WALLS, WOODS, type Decor, type PropId } from '#lib/shared/decor';
 	import type { Vec3 } from '#lib/shared/types';
 	import { useAmbience } from './ambience.svelte.ts';
@@ -12,9 +13,9 @@
 	import WallClock from './props/WallClock.svelte';
 	import { wallpaper } from './props/wallpaper';
 	import SkyPane from './SkyPane.svelte';
-	import { BAKED, loadStudio, relativeTint, type Studio } from './room/studio';
+	import { BAKED, loadStudio, PaintLayer, relativeTint, type Studio } from './room/studio';
 
-	let { decor, onready, onfail }: { decor: Decor; onready: () => void; onfail: () => void } = $props();
+	let { decor, paint, onready, onfail }: { decor: Decor; paint?: PaintView; onready: () => void; onfail: () => void } = $props();
 	const ambience = useAmbience();
 	const { scene, invalidate } = useThrelte();
 	const a = $derived(ambience.current);
@@ -76,6 +77,29 @@
 		}
 		invalidate();
 	});
+
+	for (const side of ['back', 'side'] as const) {
+		const layer = $derived(studio && paint ? new PaintLayer(side, paint.walls[side], studio.parts) : null);
+		$effect(() => {
+			const l = layer;
+			return () => l?.dispose();
+		});
+		$effect(() => {
+			layer?.show(!!paint?.walls[side].hasPaint);
+			invalidate();
+		});
+		// Pictures are sent to the graphics card again only when they have changed.
+		$effect(() => {
+			void paint?.walls[side].version;
+			layer?.changed('paint');
+			invalidate();
+		});
+		$effect(() => {
+			void paint?.walls[side].wetVersion;
+			layer?.changed('wet');
+			invalidate();
+		});
+	}
 
 	const day = new THREE.Color();
 	const night = new THREE.Color();

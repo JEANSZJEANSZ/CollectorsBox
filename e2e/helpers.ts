@@ -44,6 +44,31 @@ export async function seedItem(
 	return id;
 }
 
+/** Saves a back wall painted in one colour from edge to edge, without the painting itself. Gives the picture's address. */
+export async function paintBackWall(page: Page, color: string): Promise<string> {
+	return page.evaluate(async (color) => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 1024;
+		canvas.height = 917;
+		const g = canvas.getContext('2d')!;
+		g.fillStyle = color;
+		g.fillRect(0, 0, canvas.width, canvas.height);
+		const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.9));
+		const up = await fetch('/api/me/paint', { method: 'POST', body: blob });
+		if (!up.ok) throw new Error(`upload ${up.status}`);
+		const { id } = (await up.json()) as { id: string };
+		const { decor } = (await (await fetch('/api/me/decor')).json()) as { decor: object };
+		const put = await fetch('/api/me/decor', {
+			method: 'PUT',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ ...decor, paint: { back: id, side: null } })
+		});
+		if (!put.ok) throw new Error(`decor ${put.status}`);
+		const { user } = (await (await fetch('/api/me')).json()) as { user: { id: string } };
+		return `/api/images/u/${user.id}/paint/${id}.webp`;
+	}, color);
+}
+
 /** Encodes an RGB PNG from a per-pixel colour function. */
 function encodePng(w: number, h: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
 	const crcTable = Array.from({ length: 256 }, (_, n) => {

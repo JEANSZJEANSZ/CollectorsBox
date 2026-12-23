@@ -2,6 +2,7 @@
 	import { Canvas } from '@threlte/core';
 	import { NeutralToneMapping } from 'three';
 	import { fade } from 'svelte/transition';
+	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import type { ItemDTO } from '#lib/shared/types';
 	import { BACKDROPS, DEFAULT_DECOR, type Decor } from '#lib/shared/decor';
 	import { boxLabel, monthKeys } from './constants';
@@ -17,6 +18,7 @@
 		streak,
 		view = $bindable('room'),
 		cover = 0,
+		paint,
 		onInspect,
 		ontrash,
 		ontrashopen,
@@ -30,6 +32,8 @@
 		view?: View;
 		/** Pixels at the bottom hidden by a panel; the room is framed above it. */
 		cover?: number;
+		/** The paint on the walls, and which wall is being painted. */
+		paint?: PaintSession;
 		onInspect: (item: ItemDTO) => void;
 		ontrash: (item: ItemDTO) => void;
 		ontrashopen: () => void;
@@ -44,7 +48,9 @@
 		return n === 0 ? '' : `, ${n} ${n === 1 ? 'item' : 'items'}`;
 	}
 
-	let state = $state<'loading' | 'ready' | 'failed'>('loading');
+	const painting = $derived(!!paint?.facing);
+	let surface = $state<HTMLElement>();
+	let room = $state<'loading' | 'ready' | 'failed'>('loading');
 
 	// A drag looks round the room; only a tap goes to the desk.
 	let from = { x: 0, y: 0 };
@@ -69,8 +75,10 @@
 			{streak}
 			{view}
 			{cover}
-			onready={() => (state = 'ready')}
-			onfail={() => (state = 'failed')}
+			{paint}
+			{surface}
+			onready={() => (room = 'ready')}
+			onfail={() => (room = 'failed')}
 			onrest={() => saver?.schedule()}
 			onopenbox={openBox}
 			oninspect={onInspect}
@@ -79,22 +87,24 @@
 			{oncalendar}
 		/>
 	</Canvas>
-	{#if state !== 'ready'}
+	{#if room !== 'ready'}
 		<div class="veil" style:background={BACKDROPS[decor.backdrop].day} out:fade={{ duration: 500 }}>
-			{#if state === 'loading'}
+			{#if room === 'loading'}
 				<p class="slip">Setting up the room…</p>
 			{:else}
 				<p class="slip" role="alert">The room couldn't load.</p>
 				<button class="btn" onclick={() => location.reload()}>Try again</button>
 			{/if}
 		</div>
-	{:else if view === 'room' && cover === 0}
+	{:else if view === 'room' && cover === 0 && !painting}
 		<button class="enter" data-look onpointerdown={(e) => (from = { x: e.clientX, y: e.clientY })} onclick={enter}>
 			<span class="slip">Tap to sit at the desk</span>
 		</button>
 	{/if}
+	<!-- Takes every touch while painting, so boxes and keepsakes can't be tapped by accident. -->
+	{#if painting}<div class="surface" data-testid="paint-surface" bind:this={surface}></div>{/if}
 	<!-- Accessible list of boxes: the same action as tapping a box on the shelf. -->
-	<ul class="boxes">
+	<ul class="boxes" inert={painting}>
 		{#each keys as key (key)}
 			<li>
 				<button
@@ -115,6 +125,7 @@
 		touch-action: none;
 	}
 	.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; }
+	.surface { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 	.enter { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
 	.enter span { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.6rem); transform: translateX(-50%) rotate(-1deg); white-space: nowrap; font-size: 0.95rem; }
 	.enter:focus-visible { outline: 3px solid #3a2a20; outline-offset: -6px; }

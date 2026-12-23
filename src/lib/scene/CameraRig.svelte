@@ -4,11 +4,12 @@
 	import { cubicInOut } from 'svelte/easing';
 	import { prefersReducedMotion, Tween } from 'svelte/motion';
 	import * as THREE from 'three';
+	import type { PaintView } from '#lib/paint/wall';
 	import { useInteraction } from './interaction';
 	import { askForTilt, createTilt, MAX_PITCH, MAX_YAW } from './tilt';
-	import { blendShots, deskShot, roomShot, type View } from './view';
+	import { blendShots, deskShot, roomShot, wallShot, type Shot, type View } from './view';
 
-	let { view, cover }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number } = $props();
+	let { view, cover, paint }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number; paint?: PaintView } = $props();
 	const { size } = useThrelte();
 	const interaction = useInteraction();
 	const TARGET = new THREE.Vector3();
@@ -16,12 +17,29 @@
 	const TOP = 64;
 	const BOTTOM = 124;
 
-	/** 0 = the whole room, 1 = at the desk. */
-	const glide = new Tween(untrack(() => (view === 'desk' ? 1 : 0)), { duration: 1500, easing: cubicInOut });
+	/** A wall being painted comes before the room or the desk. */
+	const place = $derived(paint?.facing ?? view);
+	/** Where the camera is or is gliding to, and how far along it is. */
+	let to = untrack(() => place);
+	const glide = new Tween(1, { duration: 1500, easing: cubicInOut });
+	/** `lift` is how much of the picture's shift above the panel applies: all of it, except at the desk. */
+	type Frame = { shot: Shot; lift: number };
+	let now: Frame | undefined;
+	let start: Frame | undefined;
 	$effect(() => {
-		void glide.set(view === 'desk' ? 1 : 0, prefersReducedMotion.current ? { duration: 0 } : undefined);
+		if (place === to) return;
+		to = place;
+		// Starting from what is on screen, so a change of mind halfway doesn't jump.
+		start = now;
+		void glide.set(0, { duration: 0 });
+		void glide.set(1, prefersReducedMotion.current ? { duration: 0 } : undefined);
 	});
 	let bottom = BOTTOM;
+
+	function frame(aspect: number, free: number): Frame {
+		if (to === 'desk') return { shot: deskShot(aspect), lift: 0 };
+		return { shot: to === 'room' ? roomShot(aspect, free) : wallShot(to, aspect, free), lift: 1 };
+	}
 
 	let cam: THREE.PerspectiveCamera | undefined = $state();
 	let yaw = 0;
@@ -37,7 +55,7 @@
 			drag = looks(e.target) ? { x: e.clientX, y: e.clientY } : null;
 		};
 		const onmove = (e: PointerEvent) => {
-			if (!drag || interaction.pressed || interaction.drag) return;
+			if (!drag || paint?.facing || interaction.pressed || interaction.drag) return;
 			// The whole room can be turned much further than the desk.
 			const far = view === 'room' ? 5 : 1;
 			yawTarget = THREE.MathUtils.clamp(-(e.clientX - drag.x) * 0.0006 * far, -MAX_YAW * far, MAX_YAW * far);
@@ -92,15 +110,22 @@
 
 	useTask((dt) => {
 		if (!cam) return;
-		const k = 1 - Math.exp(-dt * 6);
+		const still = to === 'back' || to === 'side';
+		// The wall holds still under the roller: no looking round, by drag or by tilt.
+		if (still) yawTarget = pitchTarget = 0;
+		const k = still && prefersReducedMotion.current ? 1 : 1 - Math.exp(-dt * 6);
 		yaw += (yawTarget - yaw) * k;
 		pitch += (pitchTarget - pitch) * k;
 		const { width, height } = size.current;
 		const aspect = width / Math.max(1, height);
 		bottom += (Math.max(cover + 12, BOTTOM) - bottom) * k;
-		const away = 1 - glide.current;
 		const free = Math.max(0.3, (height - TOP - bottom) / height);
-		const shot = blendShots(roomShot(aspect, free), deskShot(aspect), glide.current);
+		now = frame(aspect, free);
+		if (start && glide.current < 1) {
+			const { shot, lift } = now;
+			now = { shot: blendShots(start.shot, shot, glide.current), lift: start.lift + (lift - start.lift) * glide.current };
+		}
+		const { shot, lift } = now;
 		const el = shot.elevation + pitch;
 		const az = shot.azimuth + yaw;
 		TARGET.fromArray(shot.target);
@@ -112,8 +137,8 @@
 		cam.aspect = aspect;
 		cam.fov = shot.fov;
 		cam.lookAt(TARGET);
-		// Centre the room in the free space between the buttons.
-		const shift = ((bottom - TOP) / 2) * away;
+		// Centre the room or the wall in the free space between the buttons.
+		const shift = ((bottom - TOP) / 2) * lift;
 		if (shift > 0.5) cam.setViewOffset(width, height, 0, shift, width, height);
 		else cam.clearViewOffset();
 		cam.updateProjectionMatrix();

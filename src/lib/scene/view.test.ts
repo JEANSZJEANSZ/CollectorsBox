@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { blendShots, deskShot, ROOM_BOUNDS, roomShot, type Shot } from './view';
+import { toCanvas, WALL_AREAS } from '#lib/paint/wall';
+import { blendShots, deskShot, ROOM_BOUNDS, roomShot, wallShot, type Shot } from './view';
 
 function look(shot: Shot, aspect: number): PerspectiveCamera {
 	const cam = new PerspectiveCamera(shot.fov, aspect, 20, 6000);
@@ -36,6 +37,35 @@ describe('roomShot', () => {
 		expect(widest).toBeLessThanOrEqual(0.995);
 		expect(highest).toBeLessThanOrEqual(tall + 0.001);
 		expect(Math.max(widest / 0.99, highest / tall)).toBeGreaterThan(0.99);
+	});
+});
+
+describe('wallShot fits the whole wall', () => {
+	const cases = (['back', 'side'] as const).flatMap((wall) => [0.46, 1, 2].flatMap((aspect) => [1, 0.5].map((tall) => ({ wall, aspect, tall }))));
+	test.each(cases)('$wall wall, aspect $aspect, $tall of the height free', ({ wall, aspect, tall }) => {
+		const shot = wallShot(wall, aspect, tall);
+		expect(shot.azimuth).toBeCloseTo(wall === 'back' ? 0 : Math.PI / 2, 6);
+		expect(shot.elevation).toBe(0);
+		const cam = look(shot, aspect);
+		const { axis, from, to, bottom, top, at } = WALL_AREAS[wall];
+		let widest = 0;
+		let highest = 0;
+		for (const along of [from, to])
+			for (const y of [bottom, top]) {
+				const p = (axis === 'x' ? new Vector3(along, y, at) : new Vector3(at, y, along)).project(cam);
+				expect(p.z).toBeLessThan(1);
+				widest = Math.max(widest, Math.abs(p.x));
+				highest = Math.max(highest, Math.abs(p.y));
+			}
+		expect(widest).toBeLessThan(1);
+		expect(highest).toBeLessThan(tall);
+		// As close as it can be, so there is as much wall as possible to paint on.
+		expect(Math.max(widest, highest / tall)).toBeGreaterThan(0.94);
+		// Straight on: the middle of the picture is in the middle of the frame.
+		const middle = toCanvas(wall, axis === 'x' ? shot.target[0] : shot.target[2], shot.target[1]);
+		const { w, h } = WALL_AREAS[wall].px;
+		expect(middle.x).toBeCloseTo(w / 2, 3);
+		expect(middle.y).toBeCloseTo(h / 2, 3);
 	});
 });
 

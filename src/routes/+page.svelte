@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Icon from '#lib/ui/Icon.svelte';
-	import { dev } from '$app/env';
+	import { browser, dev } from '$app/env';
 	import { onMount, untrack } from 'svelte';
 	import CaptureFlow from '#lib/capture/ui/CaptureFlow.svelte';
 	import { failedItems, startQueueSync, type QueuedItem } from '#lib/offline/queue';
 	import UploadIssues from '#lib/offline/UploadIssues.svelte';
+	import { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
 	import DecorPanel from '#lib/scene/DecorPanel.svelte';
 	import { DeskStore } from '#lib/scene/desk.svelte.ts';
 	import InspectView from '#lib/scene/InspectView.svelte';
@@ -21,6 +22,7 @@
 	let streak = $state(untrack(() => data.streak));
 
 	let decor = $state.raw(untrack(() => data.decor));
+	const paint = browser ? untrack(() => new PaintSession(data.userId, data.decor.paint)) : undefined;
 	let decorating = $state(false);
 	let panelHeight = $state(0);
 	let view = $state<View>('room');
@@ -167,6 +169,7 @@
 		streak={streak.current}
 		bind:view
 		cover={decorating ? panelHeight : 0}
+		{paint}
 		onInspect={(i: ItemDTO) => (inspecting = i)}
 		ontrash={trash}
 		ontrashopen={() => (trashOpen = true)}
@@ -242,8 +245,8 @@
 {#if issuesOpen}
 	<UploadIssues items={rejected} onchange={(left) => (rejected = left)} onuploaded={uploadedLate} onclose={() => (issuesOpen = false)} />
 {/if}
-{#if decorating}
-	<DecorPanel {decor} bind:height={panelHeight} onchange={(d) => (decor = d)} onclose={() => ((decorating = false), (view = viewBefore))} />
+{#if decorating && paint}
+	<DecorPanel {decor} {paint} bind:height={panelHeight} onchange={(d) => (decor = d)} onclose={() => ((decorating = false), (view = viewBefore))} />
 {/if}
 {#if capturing}<CaptureFlow onsaved={saved} onclose={() => (capturing = false)} />{/if}
 {#if toast}

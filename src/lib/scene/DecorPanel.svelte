@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { BACKDROPS, BOX_SETS, LAMPS, PLANTS, PROPS, WALLS, WOODS, normalizeDecor, type Decor, type PropId } from '#lib/shared/decor';
+	import type { PaintSession } from '#lib/paint/PaintSession.svelte.ts';
+	import PaintTools from '#lib/paint/PaintTools.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 
 	let {
 		decor,
+		paint,
 		height = $bindable(0),
 		onchange,
 		onclose
-	}: { decor: Decor; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
+	}: { decor: Decor; paint: PaintSession; /** How much of the screen this covers, in pixels. */ height?: number; onchange: (decor: Decor) => void; onclose: () => void } = $props();
 
 	type Choice = 'wall' | 'wood' | 'backdrop' | 'boxes' | 'lamp' | 'plant';
 	type Tab = Choice | 'props';
@@ -58,6 +61,21 @@
 	let busy = $state(false);
 	let failed = $state(false);
 	let panel: HTMLElement;
+	/** Asking whether new paint may be thrown away. */
+	let asking = $state(false);
+	/** A ready-made wall was picked, which paint may be hiding. */
+	let pickedWall = $state(false);
+	const covered = $derived(pickedWall && (paint.walls.back.hasPaint || paint.walls.side.hasPaint));
+
+	/** Starts or stops painting. The button that did it is gone afterwards, so the panel takes the focus. */
+	function face(wall: 'back' | null) {
+		paint.facing = wall;
+		panel.focus({ preventScroll: true });
+	}
+	function startFresh() {
+		paint.walls.back.clear();
+		paint.walls.side.clear();
+	}
 
 	function openTab(id: Tab) {
 		tab = id;
@@ -73,6 +91,7 @@
 	}
 
 	function choose(part: Choice, id: string) {
+		if (part === 'wall') pickedWall = true;
 		onchange(normalizeDecor({ ...decor, [part]: id }));
 	}
 	function toggle(id: PropId, on: boolean) {
@@ -81,6 +100,11 @@
 
 	function cancel() {
 		if (busy) return;
+		if (paint.dirty && !asking) {
+			asking = true;
+			return;
+		}
+		void paint.discard();
 		onchange(opened);
 		onclose();
 	}
@@ -88,14 +112,19 @@
 		if (busy) return;
 		busy = true;
 		failed = false;
+		asking = false;
 		try {
+			// Pictures first: the decor may only name paint the server already has.
+			const chosen = { ...decor, paint: await paint.save() };
 			const res = await fetch('/api/me/decor', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(decor),
+				body: JSON.stringify(chosen),
 				signal: AbortSignal.timeout(15_000)
 			});
 			if (!res.ok) throw new Error();
+			paint.saved(chosen.paint);
+			onchange(chosen);
 			onclose();
 		} catch {
 			failed = true;
@@ -107,11 +136,21 @@
 	onMount(() => {
 		const before = document.activeElement as HTMLElement | null;
 		panel.focus({ preventScroll: true });
-		return () => before?.focus?.({ preventScroll: true });
+		return () => {
+			paint.facing = null;
+			before?.focus?.({ preventScroll: true });
+		};
 	});
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && cancel()} />
+<svelte:window onkeydown={(e) => {
+		if (e.key !== 'Escape') return;
+		if (asking) asking = false;
+		else cancel();
+	}}
+/>
+<!-- Nothing more can be painted while saving or being asked about it. -->
+{#if (busy || asking) && paint.facing}<div class="hold"></div>{/if}
 
 <div class="panel hem" role="dialog" aria-label="Decorate your desk" tabindex="-1" bind:this={panel} bind:offsetHeight={height}>
 	<header>
@@ -121,46 +160,64 @@
 	</header>
 	{#if failed}<p class="error" role="alert">Couldn't save your desk. Try again in a moment.</p>{/if}
 
-	<div class="tabs" role="tablist" aria-label="What to change">
-		{#each TABS as t (t.id)}
-			<button
-				role="tab"
-				id="decor-tab-{t.id}"
-				aria-selected={tab === t.id}
-				aria-controls="decor-options"
-				tabindex={tab === t.id ? 0 : -1}
-				onclick={() => openTab(t.id)}
-				onkeydown={ontabkey}>{t.label}</button
-			>
-		{/each}
-	</div>
+	{#if asking}
+		<div class="ask" role="alertdialog" aria-labelledby="ask-paint">
+			<p id="ask-paint">Throw away your new paint?</p>
+			<!-- svelte-ignore a11y_autofocus -->
+			<button class="btn" autofocus onclick={() => (asking = false)}>Keep painting</button>
+			<button class="btn plain" onclick={cancel}>Throw away</button>
+		</div>
+	{:else if paint.facing}
+		<PaintTools {paint} onback={() => face(null)} />
+	{:else}
+		<div class="tabs" role="tablist" aria-label="What to change">
+			{#each TABS as t (t.id)}
+				<button
+					role="tab"
+					id="decor-tab-{t.id}"
+					aria-selected={tab === t.id}
+					aria-controls="decor-options"
+					tabindex={tab === t.id ? 0 : -1}
+					onclick={() => openTab(t.id)}
+					onkeydown={ontabkey}>{t.label}</button
+				>
+			{/each}
+		</div>
 
-	<div class="options" id="decor-options" role="tabpanel" aria-labelledby="decor-tab-{tab}">
-		{#if tab === 'props'}
-			<div class="grid extras">
-				{#each entries(PROPS) as [id, p] (id)}
-					<label class="extra">
-						<input type="checkbox" checked={decor.props.includes(id)} disabled={busy} onchange={(e) => toggle(id, e.currentTarget.checked)} />
-						<span>{p.label}</span>
-					</label>
-				{/each}
-			</div>
-		{:else}
-			{@const part = tab}
-			<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={OPTIONS[part].length === 6 ? 3 : 4}>
-				{#each OPTIONS[part] as o (part + o.id)}
-					<label class="option">
-						<input type="radio" name="decor-{part}" value={o.id} checked={decor[part] === o.id} disabled={busy} onchange={() => choose(part, o.id)} />
-						<span class="cut"><span class="swatch" class:empty={!o.look} style:background={o.look || null}></span></span>
-						<span class="name">{o.label}</span>
-					</label>
-				{/each}
-			</div>
-		{/if}
-	</div>
+		<div class="options" id="decor-options" role="tabpanel" aria-labelledby="decor-tab-{tab}">
+			{#if tab === 'props'}
+				<div class="grid extras">
+					{#each entries(PROPS) as [id, p] (id)}
+						<label class="extra">
+							<input type="checkbox" checked={decor.props.includes(id)} disabled={busy} onchange={(e) => toggle(id, e.currentTarget.checked)} />
+							<span>{p.label}</span>
+						</label>
+					{/each}
+				</div>
+			{:else}
+				{@const part = tab}
+				{#if part === 'wall'}
+					<button class="btn roll" onclick={() => face('back')} disabled={busy}><Icon name="roller" />Paint</button>
+					{#if covered}
+						<p class="covered" role="status">Your paint is on top of this. <button class="btn plain" onclick={startFresh} disabled={busy}>Start fresh</button></p>
+					{/if}
+				{/if}
+				<div class="grid" role="radiogroup" aria-labelledby="decor-tab-{part}" style:--cols={OPTIONS[part].length === 6 ? 3 : 4}>
+					{#each OPTIONS[part] as o (part + o.id)}
+						<label class="option">
+							<input type="radio" name="decor-{part}" value={o.id} checked={decor[part] === o.id} disabled={busy} onchange={() => choose(part, o.id)} />
+							<span class="cut"><span class="swatch" class:empty={!o.look} style:background={o.look || null}></span></span>
+							<span class="name">{o.label}</span>
+						</label>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
+	.hold { position: fixed; inset: 0; z-index: 54; }
 	.panel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; box-sizing: border-box; max-width: 32rem; max-height: 45vh; max-height: 45dvh; margin: 0 auto; padding: 0.8rem 1rem max(1rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.5rem; }
 	header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 	h2 { margin: 0; font-size: 1.08rem; white-space: nowrap; }
@@ -169,6 +226,10 @@
 	.x { width: 3rem; display: grid; place-items: center start; padding-left: 0.4rem; }
 	.done { min-width: 4.5rem; transform: rotate(1.2deg); }
 	.error { margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.2rem; background: #f6d9cb; font-size: 0.9rem; }
+	.ask { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; padding: 0.4rem 0 0.6rem; }
+	.ask p { margin: 0; flex: 1 0 100%; text-align: center; font: 600 1.05rem var(--hand); }
+	.roll { width: 100%; margin-top: 0.4rem; }
+	.covered { margin: 0.4rem 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.3rem 0.6rem; border-radius: 0.2rem; background: var(--slip); font-size: 0.9rem; }
 	.tabs { display: flex; overflow-x: auto; flex: none; border-bottom: 1.5px dashed rgba(163, 85, 47, 0.45); }
 	.tabs button { flex: 1 0 auto; padding: 0 0.3rem; font-size: 0.88rem; border-bottom: 3px solid transparent; }
 	.tabs [aria-selected='true'] { font-weight: 700; border-bottom-color: var(--thread); }
