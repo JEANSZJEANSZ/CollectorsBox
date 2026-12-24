@@ -8,21 +8,23 @@
 	import type { PaintView } from '#lib/paint/wall';
 	import type { WallSide } from '#lib/shared/decor';
 	import { useInteraction } from './interaction';
-	import { askForTilt, createTilt, MAX_PITCH, MAX_YAW } from './tilt';
+	import { axes, LIMITS, type Look } from './look.svelte.ts';
+	import { askForTilt, createTilt } from './tilt';
 	import { blendShots, deskShot, roomShot, wallShot, type Shot, type View } from './view';
 
-	let { view, cover, paint, arrange }: { view: View; /** Pixels at the bottom hidden by a panel. */ cover: number; paint?: PaintView; arrange?: Arranger } = $props();
+	let { view, look, cover, paint, arrange }: { view: View; look: Look; /** Pixels at the bottom hidden by a panel. */ cover: number; paint?: PaintView; arrange?: Arranger } = $props();
 	const { size } = useThrelte();
 	const interaction = useInteraction();
 	const TARGET = new THREE.Vector3();
+	const TO = new THREE.Vector3();
 	/** Room on screen for the buttons at the top and bottom, while the whole studio is shown. */
 	const TOP = 64;
 	const BOTTOM = 124;
 
 	/** A wall being painted comes before the room or the desk. 'close' is the desk, seen above the panel. */
 	const place = $derived(paint?.facing ?? (arrange?.on ? (arrange.near ? 'close' : 'room') : view));
-	/** The view holds still under a roller, or a piece being moved. */
-	const still = $derived(!!paint?.facing || !!arrange?.on);
+	/** The view holds still under a roller. */
+	const painting = $derived(!!paint?.facing);
 	/** Where the camera is or is gliding to, and how far along it is. */
 	let to: WallSide | View | 'close' = untrack(() => place);
 	const glide = new Tween(1, { duration: 1500, easing: cubicInOut });
@@ -47,33 +49,104 @@
 	}
 
 	let cam: THREE.PerspectiveCamera | undefined = $state();
+	/** Following the way the phone is held, on top of `look`. */
 	let yaw = 0;
 	let pitch = 0;
 	let yawTarget = 0;
 	let pitchTarget = 0;
+	/** How many centimetres one pixel is in the middle of the picture, before zooming. */
+	let cm = 0.4;
+
+	/** Arranging needs both hands for the furniture, so there the camera stays where it is put. */
+	const stays = $derived(!!arrange?.on);
+	$effect(() => {
+		look.limits = place === 'desk' || place === 'close' ? LIMITS.desk : LIMITS.room;
+		look.home();
+	});
+	$effect(() => {
+		if (!stays) untrack(() => look.release(true));
+	});
 
 	const looks = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'CANVAS' || 'look' in t.dataset);
+	/** From the middle of the free part of the screen, up being positive. */
+	const middle = (x: number, y: number): [number, number] => {
+		const { width, height } = size.current;
+		return [x - width / 2, height / 2 - (now ? ((bottom - TOP) / 2) * now.lift : 0) - y];
+	};
 
 	onMount(() => {
-		let drag: { x: number; y: number } | null = null;
+		const fingers = new Map<number, { x: number; y: number; from: [number, number] }>();
+		/** The mouse button that slides instead of turning. */
+		let sliding = false;
+		/** Too far or too many fingers for a tap. */
+		let moved = 0;
+		let wheeling: ReturnType<typeof setTimeout> | undefined;
+		const mine = () => !painting && !interaction.pressed && !interaction.drag;
+		const spread = () => {
+			const [a, b] = [...fingers.values()];
+			return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, far: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)) };
+		};
+
 		const ondown = (e: PointerEvent) => {
-			drag = looks(e.target) ? { x: e.clientX, y: e.clientY } : null;
+			if (e.isPrimary) {
+				fingers.clear(); // a lift may have been missed
+				moved = 0;
+			}
+			if (!looks(e.target)) return;
+			clearTimeout(wheeling);
+			fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY] });
+			sliding = e.pointerType === 'mouse' && (e.button === 2 || e.button === 1 || e.shiftKey);
+			if (fingers.size > 1) moved = Infinity;
 		};
 		const onmove = (e: PointerEvent) => {
-			if (!drag || still || interaction.pressed || interaction.drag) return;
-			// The whole room can be turned much further than the desk.
-			const far = view === 'room' ? 5 : 1;
-			yawTarget = THREE.MathUtils.clamp(-(e.clientX - drag.x) * 0.0006 * far, -MAX_YAW * far, MAX_YAW * far);
-			pitchTarget = THREE.MathUtils.clamp((e.clientY - drag.y) * 0.0004, -MAX_PITCH, MAX_PITCH);
+			const finger = fingers.get(e.pointerId);
+			if (!finger) return;
+			const [dx, dy] = [e.clientX - finger.x, e.clientY - finger.y];
+			const two = fingers.size === 2;
+			const before = two ? spread() : null;
+			finger.x = e.clientX;
+			finger.y = e.clientY;
+			moved = Math.max(moved, Math.hypot(e.clientX - finger.from[0], e.clientY - finger.from[1]));
+			if (!mine() || fingers.size > 2) return;
+			if (before) {
+				const after = spread();
+				look.slide(after.x - before.x, after.y - before.y, cm);
+				look.zoom(after.far / before.far, ...middle(after.x, after.y), cm);
+			} else if (look.busy) return;
+			else if (sliding) look.slide(dx, dy, cm);
+			else if (now) look.turn(dx, dy, now.shot, Math.min(size.current.width, size.current.height));
 		};
-		const onup = () => {
-			drag = null;
-			yawTarget = 0;
-			pitchTarget = 0;
+		const onup = (e: PointerEvent) => {
+			if (fingers.delete(e.pointerId) && fingers.size === 0) look.release(!stays);
+		};
+		const onwheel = (e: WheelEvent) => {
+			// Shift turns the chosen piece instead.
+			if (!looks(e.target) || !mine() || (stays && e.shiftKey) || !e.deltaY) return;
+			e.preventDefault();
+			// Pinching on a touchpad arrives as small steps with Ctrl.
+			const pixels = e.deltaY * (e.deltaMode === 1 ? 33 : 1) * (e.ctrlKey ? 6 : 1);
+			look.zoom(Math.exp(THREE.MathUtils.clamp(-pixels, -240, 240) * 0.0016), ...middle(e.clientX, e.clientY), cm, true);
+			clearTimeout(wheeling);
+			wheeling = setTimeout(() => look.release(!stays), 220);
+		};
+		const onkey = (e: KeyboardEvent) => {
+			if (e.ctrlKey || e.metaKey || e.altKey || painting || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) || document.querySelector('.overlay')) return;
+			if (e.key === '+' || e.key === '=') look.zoom(1.35, 0, 0, cm, true);
+			else if (e.key === '-') look.zoom(1 / 1.35, 0, 0, cm, true);
+			else if (e.key === '0') return look.home();
+			else return;
+			look.release(!stays);
+		};
+		// The end of a look round isn't a tap on whatever is under the finger.
+		const swallow = (e: MouseEvent) => {
+			if (moved > 10 && e.detail > 0 && looks(e.target)) e.stopPropagation();
+		};
+		const onmenu = (e: MouseEvent) => {
+			if (looks(e.target)) e.preventDefault();
 		};
 		const tilt = createTilt();
 		const onorient = (e: DeviceOrientationEvent) => {
-			if (drag || prefersReducedMotion.current || e.gamma == null || e.beta == null) return;
+			if (prefersReducedMotion.current || e.gamma == null || e.beta == null) return;
 			({ yaw: yawTarget, pitch: pitchTarget } = tilt.read(e.beta, e.gamma));
 		};
 		// Picked up again, probably at another angle.
@@ -98,28 +171,40 @@
 		window.addEventListener('pointermove', onmove);
 		window.addEventListener('pointerup', onup);
 		window.addEventListener('pointercancel', onup);
+		window.addEventListener('wheel', onwheel, { passive: false });
+		window.addEventListener('keydown', onkey);
+		window.addEventListener('contextmenu', onmenu);
+		window.addEventListener('click', swallow, true);
 		window.addEventListener('deviceorientation', onorient);
 		document.addEventListener('visibilitychange', onvisible);
 		window.addEventListener('click', ontap);
 		return () => {
 			alive = false;
+			clearTimeout(wheeling);
 			document.removeEventListener('visibilitychange', onvisible);
 			window.removeEventListener('click', ontap);
 			window.removeEventListener('pointerdown', ondown);
 			window.removeEventListener('pointermove', onmove);
 			window.removeEventListener('pointerup', onup);
 			window.removeEventListener('pointercancel', onup);
+			window.removeEventListener('wheel', onwheel);
+			window.removeEventListener('keydown', onkey);
+			window.removeEventListener('contextmenu', onmenu);
+			window.removeEventListener('click', swallow, true);
 			window.removeEventListener('deviceorientation', onorient);
 		};
 	});
 
 	useTask((dt) => {
 		if (!cam) return;
-		// No looking round, by drag or by tilt.
-		if (still) yawTarget = pitchTarget = 0;
-		const k = still && prefersReducedMotion.current ? 1 : 1 - Math.exp(-dt * 6);
-		yaw += (yawTarget - yaw) * k;
-		pitch += (pitchTarget - pitch) * k;
+		const calm = prefersReducedMotion.current;
+		look.step(dt, calm);
+		const { at } = look;
+		// The phone's tilt doesn't shake the camera under a roller or a piece, and less so up close.
+		const still = painting || stays;
+		const k = still && calm ? 1 : 1 - Math.exp(-dt * 6);
+		yaw += ((still ? 0 : yawTarget * at.inv) - yaw) * k;
+		pitch += ((still ? 0 : pitchTarget * at.inv) - pitch) * k;
 		const { width, height } = size.current;
 		const aspect = width / Math.max(1, height);
 		bottom += (Math.max(cover + 12, BOTTOM) - bottom) * k;
@@ -130,17 +215,17 @@
 			now = { shot: blendShots(start.shot, shot, glide.current), lift: start.lift + (lift - start.lift) * glide.current };
 		}
 		const { shot, lift } = now;
-		const el = shot.elevation + pitch;
-		const az = shot.azimuth + yaw;
-		TARGET.fromArray(shot.target);
-		cam.position.set(
-			TARGET.x + shot.distance * Math.cos(el) * Math.sin(az),
-			TARGET.y + shot.distance * Math.sin(el),
-			TARGET.z + shot.distance * Math.cos(el) * Math.cos(az)
-		);
+		const el = shot.elevation + at.pitch + pitch;
+		const az = shot.azimuth + at.yaw + yaw;
+		const { back, right, up } = axes(az, el);
+		TARGET.fromArray(shot.target).addScaledVector(TO.fromArray(right), at.a).addScaledVector(TO.fromArray(up), at.b);
+		cam.position.copy(TARGET).addScaledVector(TO.fromArray(back), shot.distance);
 		cam.aspect = aspect;
 		cam.fov = shot.fov;
+		// Zooming like a lens instead of stepping closer: the camera can't end up inside a plant.
+		cam.zoom = 1 / at.inv;
 		cam.lookAt(TARGET);
+		cm = (2 * shot.distance * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2))) / height;
 		// Centre the room or the wall in the free space between the buttons.
 		const shift = ((bottom - TOP) / 2) * lift;
 		if (shift > 0.5) cam.setViewOffset(width, height, 0, shift, width, height);

@@ -4,9 +4,10 @@
 	import * as THREE from 'three';
 	import { pieceIds, pose, type Piece, type PieceId } from '#lib/shared/pieces';
 	import { aimAt, frameOf, pick, touched, type Frame } from './aim';
+	import type { Look } from '#lib/scene/look.svelte.ts';
 	import type { Arranger } from './Arranger.svelte.ts';
 
-	let { arrange, surface }: { arrange: Arranger; surface: HTMLElement } = $props();
+	let { arrange, surface, look: view }: { arrange: Arranger; surface: HTMLElement; look: Look } = $props();
 	const { camera } = useThrelte();
 	const ray = new THREE.Raycaster();
 	const point = new THREE.Vector3();
@@ -44,13 +45,41 @@
 		/** `dx, dy`: from the finger to the spot the piece stands on, so it doesn't jump when picked up. */
 		let grip: { pointer: number; id: PieceId; x: number; y: number; dx: number; dy: number; dragging: boolean } | null = null;
 
+		/** A touch beside everything: a tap lets go of the chosen piece, a drag looks round the room. */
+		let beside: { pointer: number; x: number; y: number } | null = null;
+
+		/** What was chosen before this touch. */
+		let chosen: PieceId | null = null;
+
+		const letGo = () => {
+			const moved = arrange.held;
+			grip = null;
+			view.busy = false;
+			el.style.cursor = '';
+			arrange.drop();
+			if (moved) navigator.vibrate?.(8);
+		};
 		const ondown = (e: PointerEvent) => {
-			if (grip || e.button !== 0) return;
+			if (!e.isPrimary) {
+				// A second finger zooms, so the piece stays where it is by now.
+				if (grip) {
+					const { dragging } = grip;
+					letGo();
+					if (!dragging) arrange.selected = chosen; // it was never meant
+				}
+				beside = null;
+				return;
+			}
+			if (grip) letGo(); // its lift was missed
+			if (e.button !== 0) return;
 			const rect = el.getBoundingClientRect();
 			const [x, y] = [e.clientX - rect.left, e.clientY - rect.top];
 			const id = under(x, y, rect);
-			arrange.selected = id;
+			chosen = arrange.selected;
+			beside = id ? null : { pointer: e.pointerId, x, y };
 			if (!id) return;
+			arrange.selected = id;
+			view.busy = true;
 			const base = onscreen(id, rect);
 			grip = { pointer: e.pointerId, id, x, y, dx: base.x - x, dy: base.y - y, dragging: false };
 			try {
@@ -76,21 +105,23 @@
 			if (wanted) arrange.drag(grip.id, wanted);
 		};
 		const end = (e: PointerEvent) => {
-			if (e.pointerId !== grip?.pointer) return;
-			const moved = arrange.held;
-			grip = null;
-			el.style.cursor = '';
-			arrange.drop();
-			if (moved) navigator.vibrate?.(8);
+			if (e.pointerId === beside?.pointer) {
+				const rect = el.getBoundingClientRect();
+				if (Math.hypot(e.clientX - rect.left - beside.x, e.clientY - rect.top - beside.y) < TAP) arrange.selected = null;
+				beside = null;
+			}
+			if (e.pointerId === grip?.pointer) letGo();
 		};
 		const onwheel = (e: WheelEvent) => {
-			if (!arrange.selected || !e.deltaY) return;
+			// The wheel alone zooms. With Shift, some browsers call it sideways.
+			const by = e.deltaY || e.deltaX;
+			if (!e.shiftKey || !arrange.selected || !by) return;
 			e.preventDefault();
 			// One undo for a whole spin of the wheel.
 			if (!spinning) arrange.remember();
 			clearTimeout(spinning);
 			spinning = setTimeout(() => (spinning = undefined), 500);
-			arrange.turn(THREE.MathUtils.clamp(-e.deltaY / 10, -10, 10));
+			arrange.turn(THREE.MathUtils.clamp(-by / 10, -10, 10));
 		};
 		let spinning: ReturnType<typeof setTimeout> | undefined;
 
@@ -106,7 +137,7 @@
 			el.removeEventListener('pointerup', end);
 			el.removeEventListener('pointercancel', end);
 			el.removeEventListener('wheel', onwheel);
-			if (grip) arrange.drop();
+			if (grip) letGo();
 		};
 	});
 

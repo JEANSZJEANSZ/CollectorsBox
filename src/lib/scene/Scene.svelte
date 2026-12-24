@@ -11,6 +11,8 @@
 	import { boxLabel, monthKeys } from './constants';
 	import type { DeskStore } from './desk.svelte';
 	import type { LayoutSaver } from './layoutSaver';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { Look } from './look.svelte.ts';
 	import SceneContent from './SceneContent.svelte';
 	import type { View } from './view';
 
@@ -59,6 +61,7 @@
 
 	const painting = $derived(!!paint?.facing);
 	const arranging = $derived(!!arrange?.on);
+	const look = new Look();
 	let surface = $state<HTMLElement>();
 	let room = $state<'loading' | 'ready' | 'failed'>('loading');
 
@@ -84,6 +87,7 @@
 			{decor}
 			{streak}
 			{view}
+			{look}
 			{cover}
 			{paint}
 			{arrange}
@@ -108,7 +112,7 @@
 				<button class="btn" onclick={() => location.reload()}>Try again</button>
 			{/if}
 		</div>
-	{:else if view === 'room' && cover === 0 && !painting && !arranging}
+	{:else if view === 'room' && cover === 0 && !painting && !arranging && !look.away}
 		<button class="enter" data-look onpointerdown={(e) => (from = { x: e.clientX, y: e.clientY })} onclick={enter}>
 			<span class="slip">Tap to sit at the desk</span>
 		</button>
@@ -116,8 +120,11 @@
 	<!-- Takes every touch while painting or arranging, so boxes and keepsakes can't be tapped by accident. -->
 	{#if painting}<div class="surface" data-testid="paint-surface" bind:this={surface}></div>{/if}
 	{#if arrange && arranging}
-		<div class="surface moving" data-testid="arrange-surface" bind:this={surface}></div>
+		<div class="surface moving" data-look data-testid="arrange-surface" bind:this={surface}></div>
 		<PieceTag {arrange} {cover} />
+	{/if}
+	{#if look.away && !painting}
+		<button class="patch whole" onclick={() => look.home()} aria-label="Zoom back out"><Icon name="zoom-out" /></button>
 	{/if}
 	<!-- Accessible list of boxes: the same action as tapping a box on the shelf. -->
 	<ul class="boxes" inert={painting || arranging}>
@@ -140,6 +147,8 @@
 		inset: 0;
 		touch-action: none;
 	}
+	/* Across from the sound button. */
+	.whole { position: absolute; z-index: 11; top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.4rem); left: 0.75rem; transform: rotate(-1.2deg); }
 	.veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; }
 	.surface { position: absolute; inset: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 	.moving { cursor: default; }

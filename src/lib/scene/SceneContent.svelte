@@ -25,6 +25,7 @@
 	import { GRAVITY } from './constants';
 	import type { DeskStore } from './desk.svelte';
 	import { Interaction, provideInteraction } from './interaction';
+	import type { Look } from './look.svelte.ts';
 	import type { View } from './view';
 
 	let {
@@ -32,6 +33,7 @@
 		decor,
 		streak,
 		view,
+		look,
 		cover,
 		paint,
 		arrange,
@@ -50,6 +52,7 @@
 		decor: Decor;
 		streak: number;
 		view: View;
+		look: Look;
 		cover: number;
 		paint?: PaintSession;
 		arrange?: Arranger;
@@ -80,13 +83,13 @@
 	let trashHot = $state(false);
 </script>
 
-<CameraRig {view} {cover} {paint} {arrange} />
+<CameraRig {view} {look} {cover} {paint} {arrange} />
 <DragController />
 <Lights />
 <RoomSounds {decor} />
 <Room {decor} {paint} {arrange} {scans} {onready} {onfail} />
 {#if paint?.facing && surface}<Painter {paint} {surface} />{/if}
-{#if arrange?.on && surface}<Mover {arrange} {surface} />{/if}
+{#if arrange?.on && surface}<Mover {arrange} {surface} {look} />{/if}
 <!-- Fixed steps: one long step on a slow first frame drops resting keepsakes right through the desk. -->
 <World gravity={GRAVITY} framerate={60}>
 	<PhysicsTune />
